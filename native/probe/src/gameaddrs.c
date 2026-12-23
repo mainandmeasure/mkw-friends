@@ -18,6 +18,7 @@ static const struct game_addrs kRows[] = {
         .errsvc_post = M(0x222d78c), .errsvc_vtable = M(0x325bc30), .errsvc_words = {0xd503237f, 0xa9bd7bfd},
         .err_referee_timeout = 0x606314c9,
         .boot_signin = 1,
+        .vx_update = M(0x4ae26c), .vx_slot = M(0x3254f08), .vx_root = M(0x33d0fd0),
         // ---- diagnostic
         .pia_join_step = {
             M(0x156015c),   // WaitAutoConnect

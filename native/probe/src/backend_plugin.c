@@ -76,6 +76,7 @@
 #endif
 #include "ui/ui.h"
 #include "voice.h"
+#include "voicefx.h"
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -265,7 +266,7 @@ static int decide_settings(const MkwPluginApi *api) {
     api->setting_get("server", server, sizeof server);
     api->setting_get("pin", pin, sizeof pin);
     api->setting_get("pin_name", pin_name, sizeof pin_name);
-    int voice_on = api->setting_get("voice", voice, sizeof voice) && !strcmp(voice, "1");   // off until turned on
+    int voice_on = !api->setting_get("voice", voice, sizeof voice) || !strcmp(voice, "1");
     // The MKWMP name is the one the launcher signed in with (pin_name), not the game's profile name.
     const char *name = pin_name;
     int lang_pt = api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
@@ -631,6 +632,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         // the lobby's members and the cheat checks' flags stay in the process: Current Lobby (ui/page_lobby.h)
         roster_set_sink(mkwmp_lobby_roster);
         ac_set_sink(mkwmp_lobby_flag);
+        if (api_version >= 4 && has_settings(api)) voicefx_init(api);
     } else {
         seatd_watch_friends();   // direct mode: seatd's own watcher (nothing unless seatd was started)
         // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on

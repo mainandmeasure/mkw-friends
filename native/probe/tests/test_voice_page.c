@@ -260,6 +260,12 @@ int main(int argc, char **argv) {
         "row_range voice.out_gain \"Voice volume\" 100 1..100 step 1 fmt \"%.0f %%\"\n"
         "row_toggle voice.test \"Test microphone\" off\n"
         "row_action voice.chime \"Test output\" \"Play\"\n"
+        "section \"Proximity and walkie-talkie\"\n"
+        "row_toggle voice.prox \"Proximity voice\" on\n"
+        "row_choice voice.distance \"Hearing distance\" 1 [60 m|120 m|240 m]\n"
+        "row_toggle voice.radio_btn \"Hold L3 to talk to the room\" on\n"
+        "row_toggle voice.hit_radio \"Walkie-talkie when hit\" on\n"
+        "row_toggle voice.funny \"Funny voices\" on\n"
         "section \"Camera\"\n"
         "row_toggle camera.on \"Use camera in private rooms\" off\n"
         "section \"Muted players\"\n"
@@ -379,12 +385,55 @@ int main(int argc, char **argv) {
     wait_for("options/voice", "row_toggle voice.test \"Test microphone\" off");
     fv.refuse = 0;
 
+    const struct {
+        const char *id, *key, *row;
+    } fx_toggles[] = {
+        {"voice.prox", "voice_prox",
+         "row_toggle voice.prox \"Proximity voice\""},
+        {"voice.radio_btn", "voice_radio_btn",
+         "row_toggle voice.radio_btn \"Hold L3 to talk to the room\""},
+        {"voice.hit_radio", "voice_hit_radio",
+         "row_toggle voice.hit_radio \"Walkie-talkie when hit\""},
+        {"voice.funny", "voice_funny",
+         "row_toggle voice.funny \"Funny voices\""},
+    };
+
+    for (size_t i = 0; i < sizeof fx_toggles / sizeof fx_toggles[0]; ++i) {
+        for (int on = 0; on <= 1; ++on) {
+            char row[128];
+            fake_ui_value_int(fx_toggles[i].id, on);
+            build("options/voice", 0);
+            wait_setting(fx_toggles[i].key, on ? "1" : "0");
+            build("options/voice", 0);
+            snprintf(row, sizeof row, "%s %s\n",
+                     fx_toggles[i].row, on ? "on" : "off");
+            assert(has(row));
+        }
+    }
+
+    const struct {
+        int index;
+        const char *meters;
+    } fx_distances[] = {{0, "60"}, {2, "240"}, {1, "120"}};
+
+    for (size_t i = 0; i < sizeof fx_distances / sizeof fx_distances[0]; ++i) {
+        char row[128];
+        fake_ui_value_int("voice.distance", fx_distances[i].index);
+        build("options/voice", 0);
+        wait_setting("voice_distance", fx_distances[i].meters);
+        build("options/voice", 0);
+        snprintf(row, sizeof row,
+                 "row_choice voice.distance \"Hearing distance\" %d [60 m|120 m|240 m]\n",
+                 fx_distances[i].index);
+        assert(has(row));
+    }
+
     // -- voice off: the rows go, the key is written
     fake_ui_value_int("voice.on", 0);
     build("options/voice", 0);
     wait_setting("voice", "0");
     build("options/voice", 0);
-    assert(!has("voice.in ") && !has("voice.test") && has("row_toggle voice.on \"Use voice in private rooms\" off\n"));
+    assert(!has("voice.in ") && !has("voice.test") && !has("voice.prox") && has("row_toggle voice.on \"Use voice in private rooms\" off\n"));
     fake_ui_value_int("voice.on", 1);
     build("options/voice", 0);
     wait_setting("voice", "1");
@@ -510,7 +559,7 @@ int main(int argc, char **argv) {
     char luz_line[160], bia_line[160];
     snprintf(luz_line, sizeof luz_line, "list_item vp.%llu \"Luz (you)\" \"\" icon=avatar\n", (unsigned long long)luz);
     snprintf(bia_line, sizeof bia_line, "list_item vp.%llu \"Player\" \"Talking\" icon=avatar [Mute]\n", (unsigned long long)bia);
-    assert(has("section \"Voice\"\ncard voice.state \"In a friend room\" \"Voice is on: everyone in the room hears everyone.\" icon=mic ok\n"
+    assert(has("section \"Voice\"\ncard voice.state \"In a friend room\" \"Voice is on. During a race you hear nearby friends by distance and direction. Walkie-talkies reach the whole room.\" icon=mic ok\n"
                "list_begin voice.peers \"Nobody else is in the room yet.\"\n"));
     assert(has(luz_line) && has(bia_line));   // yourself has no action: you are not muted from here
     if (!has("list_item vp.4242 \"Caio\" \"Muted\" icon=avatar [Unmute]\nlist_end\n")) fprintf(stderr, "%s\n", g_text);

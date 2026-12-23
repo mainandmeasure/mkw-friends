@@ -277,7 +277,19 @@ def test_ui(zig, lib):
     test_servers(zig, windows, target, out_dir)
     test_friends_online(zig, windows, target, out_dir)
     test_voice_page(zig, windows, target, out_dir)
+    test_voicefx(zig, windows, target, out_dir)
     test_strings(zig, windows, target, out_dir)
+
+
+def test_voicefx(zig, windows, target, out_dir):
+    """Pure rules, synthetic vehicle snapshots and room changes without a microphone or game."""
+    for name, sources in [("test_voicefx", []), ("test_voicefx_rules", ["voicefx_rules.c"]),
+                          ("test_voicefx_room", ["voicefx_rules.c", "kartrace.c"])]:
+        exe = out_dir / (name + (".exe" if windows else ""))
+        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS,
+             "-UNDEBUG", "-o", str(exe), str(HERE / "tests" / (name + ".c"))]
+            + [source(s) for s in sources] + ([] if windows else ["-lm"]))
+        run([str(exe)])
 
 
 def test_strings(zig, windows, target, out_dir):

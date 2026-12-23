@@ -11,6 +11,7 @@
 #include "../online/friendsvc.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
+#include "../voicefx.h"
 #include "canvas.h"
 #include "page_camera_test.h"
 #include "page_lobby.h"
@@ -30,6 +31,9 @@ static const struct {
         *camera_title, *camera_on, *camera_on_desc, *camera_mine, *camera_mine_desc, *camera_consent, *camera_no_lib, *camera,
         *camera_desc, *first_camera, *camera_test, *camera_test_value, *camera_test_desc, *muted_title, *muted_none, *unmute,
         *mute, *unknown_player, *rolled;
+    const char *fx_title, *prox, *prox_desc, *distance, *distance_desc,
+        *radio_btn, *radio_btn_desc, *hit_radio, *hit_radio_desc,
+        *funny, *funny_desc, *in_room_prox;
     // the Online tab's entry
     const char *room_title, *room_start, *room_start_text, *no_room, *no_room_text, *in_room, *in_room_on, *in_room_start,
         *in_room_off, *nobody, *you, *talking, *muted, *no_mic_peer, *player, *loading, *library_missing, *muted_entry;
@@ -82,13 +86,25 @@ static const struct {
     .mute = K("voice.mute", "Mute"),
     .unknown_player = K("voice.unknown_player", "Unknown player"),
     .rolled = "...",
+    .fx_title = K("voice.fx_title", "Proximity and walkie-talkie"),
+    .prox = K("voice.prox", "Proximity voice"),
+    .prox_desc = K("voice.prox_desc", "Hear friends by distance and direction during a race. Turn this off to hear them everywhere."),
+    .distance = K("voice.distance", "Hearing distance"),
+    .distance_desc = K("voice.distance_desc", "How far away you can hear a friend during a race."),
+    .radio_btn = K("voice.radio_btn", "Hold L3 to talk to the room"),
+    .radio_btn_desc = K("voice.radio_btn_desc", "Hold the left stick button to speak to the whole room, regardless of distance."),
+    .hit_radio = K("voice.hit_radio", "Walkie-talkie when hit"),
+    .hit_radio_desc = K("voice.hit_radio_desc", "On game version 1.0.0, getting hit lets the room hear you for 3 to 4 seconds."),
+    .funny = K("voice.funny", "Funny voices"),
+    .funny_desc = K("voice.funny_desc", "Change how your voice sounds with what happens to your kart."),
+    .in_room_prox = K("voice.in_room_prox", "Voice is on. During a race you hear nearby friends by distance and direction. Walkie-talkies reach the whole room."),
     .room_title = K("voice.room_title", "Voice"),
     .room_start = K("voice.room_start", "Voice chat runs in a private friend room while you play. Choose the devices and the volumes in Mods > MKWRecompMP > Options > Voice & Camera."),
     .room_start_text = K("voice.room_start_text", "Who is talking, and the players you muted, show here during a game."),
     .no_room = K("voice.no_room", "No voice here"),
     .no_room_text = K("voice.no_room_text", "Voice and the camera exist only in a private friend room (Online, Friends). A matchmade race or battle has none."),
     .in_room = K("voice.in_room", "In a friend room"),
-    .in_room_on = K("voice.in_room_on", "Voice is on: everyone in the room hears everyone."),
+    .in_room_on = K("voice.in_room_on", "Voice is on. You hear friends throughout the room."),
     .in_room_start = K("voice.in_room_start", "Voice is starting..."),
     .in_room_off = K("voice.in_room_off", "Voice chat is off in your settings (Mods > MKWRecompMP > Options > Voice & Camera): you are in the room for the camera only."),
     .nobody = K("voice.nobody", "Nobody else is in the room yet."),
@@ -106,8 +122,14 @@ MKWMP_STR_TABLE(kText, kTextEn)
 
 // ---- the settings (a worker job reads and writes; a build copies)
 enum { W_VOICE = 1, W_INPUT = 2, W_OUTPUT = 4, W_IN_GAIN = 8, W_OUT_GAIN = 16, W_CAMERA = 32, W_MIRROR = 64, W_CAM_DEVICE = 128,
-       W_AUDIO = W_INPUT | W_OUTPUT | W_IN_GAIN | W_OUT_GAIN };
+       W_AUDIO = W_INPUT | W_OUTPUT | W_IN_GAIN | W_OUT_GAIN,
+       W_PROX = 256, W_DISTANCE = 512, W_RADIO_BTN = 1024, W_HIT_RADIO = 2048, W_FUNNY = 4096 };
 
+typedef struct {
+    int prox, distance, radio_btn, hit_radio, funny;
+} VoiceFxSettings;
+
+static VoiceFxSettings F = {1, 120, 1, 1, 1};
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static VoiceUiSettings V;
 static unsigned g_dirty;      // what the player changed and the worker has not written yet
@@ -128,6 +150,14 @@ static int gain_of(const char *key) {
 static void job_read(void *arg) {
     (void)arg;
     VoiceUiSettings s = {.loaded = 1};
+    VoiceFxSettings f;
+    char distance[16] = "";
+    f.prox = flag("voice_prox", 1);
+    f.radio_btn = flag("voice_radio_btn", 1);
+    f.hit_radio = flag("voice_hit_radio", 1);
+    f.funny = flag("voice_funny", 1);
+    if (!online_core_setting_get("voice_distance", distance, sizeof distance)) distance[0] = 0;
+    f.distance = voicefx_distance(distance);
     s.voice = flag("voice", 1);
     s.camera = flag("camera", 0), s.view = flag("camera_view", 0), s.mirror = flag("camera_mirror", 0);
     s.consent = flag("consent18", 0);
@@ -137,7 +167,10 @@ static void job_read(void *arg) {
     if (!online_core_setting_get("camera_device", s.camera_device, sizeof s.camera_device)) s.camera_device[0] = 0;
     plat_lock(&g_lock);
     if (g_dirty) V.loaded = 1;   // what the player changed is newer than the file
-    else V = s;
+    else {
+        V = s;
+        F = f;
+    }
     plat_unlock(&g_lock);
     ui_invalidate();
 }
@@ -151,8 +184,17 @@ static void job_write(void *arg) {
         if (!mask) { g_write_job = 0; plat_unlock(&g_lock); return; }
         g_dirty = 0;
         s = V;
+        VoiceFxSettings f = F;
         plat_unlock(&g_lock);
         char num[16];
+        if (mask & W_PROX) online_core_setting_set("voice_prox", f.prox ? "1" : "0");
+        if (mask & W_DISTANCE) {
+            snprintf(num, sizeof num, "%d", f.distance);
+            online_core_setting_set("voice_distance", num);
+        }
+        if (mask & W_RADIO_BTN) online_core_setting_set("voice_radio_btn", f.radio_btn ? "1" : "0");
+        if (mask & W_HIT_RADIO) online_core_setting_set("voice_hit_radio", f.hit_radio ? "1" : "0");
+        if (mask & W_FUNNY) online_core_setting_set("voice_funny", f.funny ? "1" : "0");
         if (mask & W_VOICE) online_core_setting_set("voice", s.voice ? "1" : "0");
         if (mask & W_INPUT) online_core_setting_set("voice_input", s.input[0] ? s.input : NULL);
         if (mask & W_OUTPUT) online_core_setting_set("voice_output", s.output[0] ? s.output : NULL);
@@ -321,6 +363,45 @@ static void voice_rows(const MkwUiBuilder *b, const VoiceUiSettings *s, const Vo
     if (b->row_action(b, "voice.chime", kText.test_out, kText.test_out_value, kText.test_out_desc)) voicedev_chime();
 }
 
+// ---- proximity and walkie-talkie
+static VoiceFxSettings fx_settings(void) {
+    plat_lock_shared(&g_lock);
+    VoiceFxSettings f = F;
+    plat_unlock_shared(&g_lock);
+    return f;
+}
+
+static void fx_toggle(const MkwUiBuilder *b, const char *id, const char *label,
+                      const char *desc, int value, int *dst, unsigned mask) {
+    if (!b->row_toggle(b, id, label, desc, &value)) return;
+    plat_lock(&g_lock);
+    *dst = value != 0;
+    plat_unlock(&g_lock);
+    changed(mask);
+}
+
+static void fx_rows(const MkwUiBuilder *b) {
+    VoiceFxSettings f = fx_settings();
+    const char *names[] = {"60 m", "120 m", "240 m"};
+    static const int distances[] = {60, 120, 240};
+    int cur = f.distance == 60 ? 0 : f.distance == 240 ? 2 : 1;
+    b->section(b, kText.fx_title);
+    fx_toggle(b, "voice.prox", kText.prox, kText.prox_desc, f.prox, &F.prox, W_PROX);
+    if (b->row_choice(b, "voice.distance", kText.distance, kText.distance_desc,
+                      names, 3, &cur) && cur >= 0 && cur < 3) {
+        plat_lock(&g_lock);
+        F.distance = distances[cur];
+        plat_unlock(&g_lock);
+        changed(W_DISTANCE);
+    }
+    fx_toggle(b, "voice.radio_btn", kText.radio_btn, kText.radio_btn_desc,
+              f.radio_btn, &F.radio_btn, W_RADIO_BTN);
+    fx_toggle(b, "voice.hit_radio", kText.hit_radio, kText.hit_radio_desc,
+              f.hit_radio, &F.hit_radio, W_HIT_RADIO);
+    fx_toggle(b, "voice.funny", kText.funny, kText.funny_desc,
+              f.funny, &F.funny, W_FUNNY);
+}
+
 // ---- the camera's devices (camlib.c lists them while camlib_show_devices is called)
 static void camera_rows(const MkwUiBuilder *b, const VoiceUiSettings *s) {
     static char last[8192];
@@ -404,7 +485,10 @@ static void build_options(const MkwUiBuilder *b, void *user) {
         changed(W_VOICE);
         if (!on) voicedev_test_end();
     }
-    if (s.voice) voice_rows(b, &s, &v);
+    if (s.voice) {
+        voice_rows(b, &s, &v);
+        fx_rows(b);
+    }
     b->section(b, kText.camera_title);
     camera_rows(b, &s);
     b->section(b, kText.muted_title);
@@ -467,7 +551,9 @@ static void build_room(const MkwUiBuilder *b, void *user) {
     } else if (!room.known || room.relay != 2 || !room.room_id) {
         b->card(b, "voice.state", kText.no_room, kText.no_room_text, &mic, MKW_UI_TONE_NORMAL);
     } else {
-        const char *text = !s.voice ? kText.in_room_off : room.running ? kText.in_room_on : kText.in_room_start;
+        VoiceFxSettings f = fx_settings();
+        const char *text = !s.voice ? kText.in_room_off : !room.running ? kText.in_room_start :
+                           f.prox ? kText.in_room_prox : kText.in_room_on;
         b->card(b, "voice.state", kText.in_room, text, &mic, !s.voice ? MKW_UI_TONE_WARN : MKW_UI_TONE_OK);
         VoiceMute mutes[VOICEDEV_MUTES_MAX];
         int n_mutes = voicedev_mutes(mutes, VOICEDEV_MUTES_MAX);

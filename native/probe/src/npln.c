@@ -33,6 +33,7 @@
 #include "probe.h"
 #include "uuid5.h"
 #include "voice.h"
+#include "voicefx.h"
 
 #include "plat_net.h"
 #include <stdlib.h>
@@ -1818,6 +1819,16 @@ static void kart_post_traced(uint64_t ctrl) {
 static volatile int32_t g_race_seen;   // a racing update ran (npln_race_seen takes it)
 int npln_race_seen(void) { return plat_xchg(&g_race_seen, 0) && plat_load(&g_online_now); }
 
+static uint64_t g_vx_targets[2];
+static int g_vx_count;
+
+static int voicefx_matches(uint64_t pc) {
+    if (!pc) return 0;
+    for (int i = 0; i < g_vx_count; i++)
+        if (pc == g_vx_targets[i]) return 1;
+    return 0;
+}
+
 static void profile_dispatch(Cpu *c) {
     if (g_trace_kart < 0) {
         const char *e = getenv("MKWMP_TRACE_KART"), *k = getenv("MKWMP_NO_IDLE_KICK");
@@ -1832,13 +1843,34 @@ static void profile_dispatch(Cpu *c) {
     }
     // The kart controller's update: the race-progress trace and the cheat checks' per-kart sampling (achook.h), both
     // after the original
-    if (A.kart_dispatch && (g_trace_kart || ac_active()) && (at(c->pc, A.kart_dispatch) || at(c->pc, A.kart_racing))) {
-        uint64_t entry = c->x[0];
-        int racing = at(c->pc, A.kart_racing);
-        if (racing && !plat_load(&g_race_seen)) plat_xchg(&g_race_seen, 1);   // npln_race_seen: one write per second
-        if (g_trace_kart) kart_dispatch_traced(c);
-        else original_dispatch(c);
-        ac_kart(entry, racing);
+    const uint64_t vx_pc = c->pc;
+    const int vx_match = voicefx_matches(vx_pc);
+
+    const int existing_kart =
+        A.kart_dispatch &&
+        (g_trace_kart || ac_active()) &&
+        (at(vx_pc, A.kart_dispatch) ||
+         at(vx_pc, A.kart_racing));
+
+    if (existing_kart || vx_match) {
+        const uint64_t entry = c->x[0];
+        const int racing =
+            existing_kart && at(vx_pc, A.kart_racing);
+
+        if (racing && !plat_load(&g_race_seen))
+            plat_xchg(&g_race_seen, 1);
+
+        if (existing_kart && g_trace_kart)
+            kart_dispatch_traced(c);
+        else
+            original_dispatch(c);
+
+        if (vx_match)
+            voicefx_kart(&A, vx_pc, entry);
+
+        if (existing_kart)
+            ac_kart(entry, racing);
+
         return;
     }
     if (g_trace_kart && A.kart_dispatch && at(c->pc, A.kart_post)) kart_post_traced(c->x[0]);   // then the original
@@ -2023,6 +2055,7 @@ static void install_by_address(const struct game_addrs *a) {
     if (r && r[0] == '1') t[n++] = a->room_sync, t[n++] = a->room_main, t[n++] = a->room_vote, t[n++] = a->room_event;
     t[n++] = a->bulkget_fn, t[n++] = a->ctl_event_sink, t[n++] = a->seq_wait, t[n++] = a->seq_start;
     for (int i = 0; i < GAME_PIA_STEPS; i++) t[n++] = a->pia_join_step[i];
+    for (int i = 0; i < g_vx_count; i++) t[n++] = g_vx_targets[i];
     int ok = 0, tried = 0;
     for (int i = 0; i < n; i++) {
         if (!t[i]) continue;
@@ -2056,6 +2089,11 @@ static void install_profile_dispatch_trace(void) {
     struct game_addrs a = *row;
     // Previous races: the lobby's members, for the launcher (rosterhook.h; its own guards)
     roster_install(row);
+
+    if (!g_rt.dispatch_hook && g_rt.override_address &&
+        g_rt.call_original) {
+        g_vx_count = voicefx_targets(row, g_vx_targets);
+    }
     // The cheat checks of online races (achook.h; its own guards; games 1.8.0 and 1.9.0): before the kart hooks below
     ac_install(row);
     // The race-end fallback of online races (raceend.h; its own guards; game 1.9.0)

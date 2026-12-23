@@ -46,6 +46,8 @@ struct game_addrs {
     // declines; 0 = this build makes none (1.8.0: none in a whole offline session), so the first request is the
     // player opening Online Play.
     uint8_t boot_signin;
+    // voicefx.c: 1.0.0 vehicle component update, its vtable slot and player-table root.
+    uint64_t vx_update, vx_slot, vx_root;
     // camera.c camera_setup_install: the game's own "Use the camera?" set-up. Choosing
     // Online Play runs OnlineCameraSetup.module, whose first node, AIGlobalSeqCheckVideoCameraConnection, asks the
     // console's camera service whether a camera is attached and skips the prompt when it is not. 0 cam_check_slot:

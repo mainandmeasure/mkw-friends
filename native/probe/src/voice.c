@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 #include "voice.h"
+#include "voicefx.h"
 
 #include "config.h"
 #include "friends.h"
@@ -9,6 +10,7 @@
 #include "rtapi.h"
 #include "seat.h"
 #include "plat.h"
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,7 +117,13 @@ static struct {
     int (*video_send)(const uint8_t *, int, uint32_t);
     void (*video_receiver)(mkwmp_voice_video_fn, void *);
     int (*room_state)(mkwmp_voice_room *);
+    void (*fx)(const mkwmp_voice_fx_state *);
+    void (*fx_hearing)(int, int);
 } g_dll;
+
+// Published after successful initialization. The library stays loaded.
+static atomic_int g_fx_api;
+static atomic_int g_fx_online;
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static int g_online;
@@ -156,7 +164,13 @@ static int load_dll(void) {
     SYM(video_send, "mkwmp_voice_video_send");
     SYM(video_receiver, "mkwmp_voice_video_receiver");
     SYM(room_state, "mkwmp_voice_room_state");
+    SYM(fx, "mkwmp_voice_fx");
+    SYM(fx_hearing, "mkwmp_voice_fx_hearing");
 #undef SYM
+    mkwmp_voice_fx_api_fn fx_api = (mkwmp_voice_fx_api_fn)plat_dl_sym(m, "mkwmp_voice_fx_api");
+    int fx = fx_api ? fx_api() : 0;
+    if (fx < MKWMP_VOICE_FX_API || !g_dll.fx || !g_dll.fx_hearing)
+        fx = 0;
     mkwmp_voice_room_api_fn room_api = (mkwmp_voice_room_api_fn)plat_dl_sym(m, "mkwmp_voice_room_api");
     int room = room_api ? room_api() : 0;
     // room API 1 asked the relay for chat rooms (a sharing key, a room ticket) and gave a smaller room state: not spoken
@@ -173,6 +187,7 @@ static int load_dll(void) {
     g_dll.room_api = room;
     g_dll.dll = m;
     g_dll.init(dll_log);
+    atomic_store_explicit(&g_fx_api, fx, memory_order_release);
     mkwmp_log("voice: engine loaded (%s)", room ? "with friend rooms and video: room API 2" :
               "without room API 2, an older library: no friend rooms on the relay, the camera stays off the network");
     return 1;
@@ -243,6 +258,7 @@ static void voice_thread(void *unused) {
         memcpy(host, g_host, sizeof host);
         plat_unlock_shared(&g_lock);
         const MkwmpConfig *cfg = mkwmp_config();
+        voicefx_poll();
 
         // the launcher's settings (and its mute list)
         const char *body;
@@ -292,7 +308,16 @@ static void voice_thread(void *unused) {
                 mkwmp_log("voice: devices sent to the launcher (HTTP %d)", ps);
             }
         }
-        plat_sleep_ms(2000);
+        if (online && voicefx_configured() && s.enabled) {
+            const uint64_t until = plat_ms() + 2000;
+            do {
+                voicefx_step();
+                plat_sleep_ms(10);
+            } while (plat_ms() < until);
+        } else {
+            if (voicefx_configured()) voicefx_deactivate();
+            plat_sleep_ms(2000);
+        }
     }
 }
 
@@ -300,6 +325,7 @@ void voice_online(const char *lobby_host) {
     const MkwmpConfig *cfg = mkwmp_config();
     plat_lock(&g_lock);
     g_online = 1;   // also drives the Room ID poll, which does not need voice
+    atomic_store(&g_fx_online, 1);
     static int room;
     if (!room) room = plat_thread_start(room_thread, NULL);
     if (cfg->voice_port <= 0) { plat_unlock(&g_lock); return; }
@@ -316,6 +342,7 @@ void voice_offline(void) {
     plat_lock(&g_lock);
     if (g_online) mkwmp_event("voice: offline");
     g_online = 0;
+    atomic_store(&g_fx_online, 0);
     plat_unlock(&g_lock);
 }
 
@@ -381,4 +408,24 @@ int voice_room_state(mkwmp_voice_room *out) {
 
 int voice_active(void) {
     return g_dll.status && (g_dll.status() & (MKWMP_VOICE_SUBSCRIBED | MKWMP_VOICE_RUNNING)) == (MKWMP_VOICE_SUBSCRIBED | MKWMP_VOICE_RUNNING);
+}
+
+int voice_fx_api(void) {
+    return atomic_load_explicit(&g_fx_api, memory_order_acquire);
+}
+
+void voice_fx_send(const mkwmp_voice_fx_state *state) {
+    if (voice_fx_api() && state) g_dll.fx(state);
+}
+
+void voice_fx_hearing(int proximity, int range) {
+    if (voice_fx_api()) g_dll.fx_hearing(proximity, range);
+}
+
+uint64_t voice_fx_room(void) {
+    mkwmp_voice_room room = {0};
+    if (!voice_fx_api() || !atomic_load(&g_fx_online) ||
+        g_dll.room_api < MKWMP_VOICE_ROOM_API || !g_dll.room_state(&room))
+        return 0;
+    return room.relay == 2 ? room.room_id : 0;
 }

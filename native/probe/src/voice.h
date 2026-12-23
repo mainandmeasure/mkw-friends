@@ -61,4 +61,10 @@ int voice_video_send(const uint8_t *jpeg, int len, uint32_t ts_ms);
 void voice_video_receiver(mkwmp_voice_video_fn fn, void *user);
 int voice_room_state(mkwmp_voice_room *out);
 
+// Optional race voice API. The game's threads never take g_lock for these.
+int voice_fx_api(void);
+void voice_fx_send(const mkwmp_voice_fx_state *state);
+void voice_fx_hearing(int proximity, int range);
+uint64_t voice_fx_room(void);
+
 #endif
