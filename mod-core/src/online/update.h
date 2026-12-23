@@ -89,6 +89,11 @@ void update_on_change(void (*fn)(void));
 // the kept answer named), found(latest) is called once, on the worker: the page's toast. 1 when this call queued it.
 int update_check_once(void);
 void update_on_found(void (*found)(const char *latest));
+// Checks now and on the first idle core tick after each interval (1..86400 seconds), in the start screen and in the
+// game: a newer version is told through found(latest), once per version. Only the release list is asked, nothing is
+// installed. 1 when this call began it; later calls do nothing.
+enum { UPDATE_WATCH_SECONDS = 3600 };
+int update_watch(uint32_t every_seconds);
 
 // ---- D6
 // What a server's status body says: remembers its minModVersion (none: forgets the one of that server).

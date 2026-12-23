@@ -289,7 +289,11 @@ static void job_check(void *arg) {
     changed();
     // the game's one check (update_check_once) answered: a newer version is told once
     void (*tell)(const char *latest) = g_found;
-    if (plat_xchg(&g_once_pending, 0) && copy.state == UPDATE_AVAILABLE && tell) tell(copy.latest);
+    static char told[sizeof copy.latest];   // (the core's one worker runs every check)
+    if (plat_xchg(&g_once_pending, 0) && copy.state == UPDATE_AVAILABLE && tell && strcmp(told, copy.latest)) {
+        snprintf(told, sizeof told, "%s", copy.latest);
+        tell(copy.latest);
+    }
 }
 
 int update_check_once(void) {
@@ -304,6 +308,45 @@ int update_check_once(void) {
     if (queued || update_check()) return 1;   // a check queued already answers for this one too
     plat_store(&g_once_pending, 0);
     return 0;
+}
+
+// One round of update_watch: 1 when a check is on its way, and what it finds is told (once per version).
+static int watch_round(void) {
+    plat_store(&g_once_pending, 1);
+    if (update_check()) return 1;
+    plat_lock(&g_lock);
+    int queued = g_queued;
+    plat_unlock(&g_lock);
+    if (!queued) plat_store(&g_once_pending, 0);
+    return queued;
+}
+
+// Share the core's worker. Its tick stops when the host closes the UI or unloads the mod.
+static uint32_t g_every_ms;
+static uint64_t g_due;
+static void watch_updates(void) {
+    uint64_t now = plat_ms();
+    plat_lock(&g_lock);
+    int due = g_every_ms && now >= g_due;
+    if (due) g_due = now + g_every_ms;
+    plat_unlock(&g_lock);
+    if (due && !watch_round()) {
+        plat_lock(&g_lock);
+        if (S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.state != UPDATE_INSTALLED)
+            g_due = now + ONLINE_CORE_TICK_MS;
+        plat_unlock(&g_lock);
+    }
+}
+
+int update_watch(uint32_t every_seconds) {
+    if (!every_seconds || every_seconds > 86400 || !online_core_running() || !online_core_on_tick(watch_updates)) return 0;
+    plat_lock(&g_lock);
+    if (g_every_ms || !S.current[0] || S.state == UPDATE_DEV) { plat_unlock(&g_lock); return 0; }
+    g_every_ms = every_seconds * 1000u;
+    g_due = 0;
+    plat_unlock(&g_lock);
+    watch_updates();
+    return 1;
 }
 
 int update_check(void) {
@@ -332,6 +375,7 @@ void update_start(const char *version, const char *mod_dir, int where) {
     snprintf(min_version, sizeof min_version, "%s", S.min_version);
     snprintf(min_server, sizeof min_server, "%s", S.min_server);
     memset(&S, 0, sizeof S);
+    g_every_ms = 0;
     snprintf(S.min_version, sizeof S.min_version, "%s", min_version);
     snprintf(S.min_server, sizeof S.min_server, "%s", min_server);
     g_queued = 0;
