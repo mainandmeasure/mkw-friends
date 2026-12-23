@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     // the entries that come with later packages
     // (Current Lobby is M6's now: tests/test_lobby.c; here only that it is the page's entry)
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) >= 2 && strstr(g_text, "section \"Current Lobby\"\n"));
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/voice", 1, g_text, sizeof g_text) == 3 && strstr(g_text, "section \"Voice\"\n"));
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/voice", 1, g_text, sizeof g_text) >= 4 && strstr(g_text, "section \"Voice\"\n"));
     assert(fake_ui_close() == 1);
 
     // ---- MKWMP servers in the start screen: no server, no gamertag, no consent, ready

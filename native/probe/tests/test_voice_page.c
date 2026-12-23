@@ -194,9 +194,15 @@ static void wait_setting(const char *key, const char *value) {
     assert(!"the setting was not written");
 }
 static void wait_int(const int *p, int want) {
-    for (uint64_t until = plat_ms() + 20000; plat_ms() < until; plat_sleep_ms(2))
-        if (*p == want) return;
-    fprintf(stderr, "got %d, wanted %d\n", *p, want);
+    int value = 0;
+    for (uint64_t until = plat_ms() + 20000; plat_ms() < until; plat_sleep_ms(2)) {
+        // The fake microphone publishes active and its device settings under the same lock.
+        plat_lock(&g_vlock);
+        value = *p;
+        plat_unlock(&g_vlock);
+        if (value == want) return;
+    }
+    fprintf(stderr, "got %d, wanted %d\n", value, want);
     assert(!"the library was not told");
 }
 static void wait_ge(const int *p, int want) {
@@ -612,7 +618,19 @@ int main(int argc, char **argv) {
     assert(build("options/voice", 1) >= 1);
     wait_for("options/voice", "text warn \"The voice library (mkwmp-voice) was not found next to the mod");
     assert(has("row_choice voice.in \"Microphone\" 0 [System default]\n") && !has("voice.test"));
-    assert(build("online/voice", 1) == 3 && has("section \"Voice\"\n"));   // the start screen's entry is the pointer to the settings
+    build("online/voice", 1);
+    wait_for("online/voice", "row_toggle room.voice");
+    assert(has("row_toggle voice.prox") && has("row_toggle voice.radio_btn"));
+    assert(!has("list_item vp.") && !has("card voice.state"));
+    fake_ui_value_int("room.voice", 0);
+    build("online/voice", 0);
+    wait_setting("voice", "0");
+    build("online/voice", 0);
+    assert(!has("row_toggle voice.prox"));
+    fake_ui_value_int("room.voice", 1);
+    build("online/voice", 0);
+    wait_setting("voice", "1");
+    wait_for("online/voice", "row_toggle voice.hit_radio");
     assert(fake_ui_close() == 1);
 
     // ---- the loader: the library that was built (the first ABI and the tests)

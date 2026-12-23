@@ -19,7 +19,7 @@ Voice starts enabled unless you turn it off. Open Online and choose Voice to cha
 
 ## Build status
 
-The tests use a synthetic roster and private-room state. Two-PC play and real microphone, speaker and controller behavior are unverified. The development fork still needs its own update channel before distribution.
+The native start screen and the in-game Voice page share the same private-room preferences. The Friends drawer, Current Lobby and Voice pages were checked on an isolated native start screen. Roster and private-room tests use simulated players. Two-PC play and real microphone, speaker and controller behavior are unverified. The development fork still needs its own update channel before distribution.
 
 Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow
 

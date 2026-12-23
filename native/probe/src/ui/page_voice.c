@@ -524,26 +524,36 @@ static const char *name_of(uint64_t account, const VoiceMute *mutes, int n_mutes
     return out;
 }
 
+static void room_preferences(const MkwUiBuilder *b, const VoiceUiSettings *s) {
+    if (!s->loaded) {
+        b->busy(b, kText.reading);
+        return;
+    }
+    voice_toggle(b, "room.voice", s->voice);
+    if (s->voice) fx_rows(b);
+}
+
 static void build_room(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     b->section(b, kText.room_title);
-    if (b->host != MKW_UI_HOST_GAME) {   // the start screen has no room: the way to the settings
+    if (b->opened) page_voice_settings_read();
+    VoiceUiSettings s;
+    page_voice_settings(&s);
+    if (b->host != MKW_UI_HOST_GAME) {
         b->text(b, MKW_UI_TONE_NORMAL, kText.room_start);
+        room_preferences(b, &s);
         b->text(b, MKW_UI_TONE_DIM, kText.room_start_text);
         return;
     }
     if (b->opened) {
-        page_voice_settings_read();
         voicedev_refresh();
         voicedev_mutes_reload();
     }
     VoiceDevView v;
     VoiceRoom room;
-    VoiceUiSettings s;
     voicedev_view(&v);
     voicedev_room(&room);
-    page_voice_settings(&s);
     MkwUiIcon mic = ui_icon("mic");
     if (v.lib == VOICEDEV_LIB_UNKNOWN || v.lib == VOICEDEV_LIB_LOADING) {
         b->busy(b, kText.loading);
@@ -582,10 +592,7 @@ static void build_room(const MkwUiBuilder *b, void *user) {
                 voicedev_mute(p->account, strcmp(name, kText.player) ? name : "", !muted);   // a name the list does not know is not kept
         }
         b->list_end(b);
-        if (s.loaded) {
-            voice_toggle(b, "room.voice", s.voice);
-            if (s.voice) fx_rows(b);
-        }
+        room_preferences(b, &s);
     }
     b->section(b, kText.muted_entry);
     mutes_list(b, "voice.muted", kText.muted_none);
