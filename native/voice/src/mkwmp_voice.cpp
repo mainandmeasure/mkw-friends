@@ -613,6 +613,56 @@ MKWMP_VOICE_API int mkwmp_voice_status(void) {
     return st;
 }
 
+// ---- the race in the voice
+
+MKWMP_VOICE_API int mkwmp_voice_fx_api(void) { return MKWMP_VOICE_FX_API; }
+
+MKWMP_VOICE_API void mkwmp_voice_fx(const mkwmp_voice_fx_state *state) {
+    if (!state || state->size < static_cast<int32_t>(sizeof *state)) return;
+    audio::fx::Want w;
+    w.radio = state->radio == MKWMP_VOICE_RADIO_HELD  ? audio::fx::Radio::Manual
+              : state->radio == MKWMP_VOICE_RADIO_HIT ? audio::fx::Radio::Auto
+                                                      : audio::fx::Radio::Off;
+    w.cut = state->cut != 0;
+    w.semitones = state->semitones;
+    w.wobble_hz = state->wobble_hz;
+    w.wobble = state->wobble;
+    w.has_kart = state->has_kart != 0;
+    w.jumped = state->jumped != 0;
+    std::copy(state->position, state->position + 3, w.position);
+    std::copy(state->velocity, state->velocity + 3, w.velocity);
+    audio::SetFx(w);
+}
+
+MKWMP_VOICE_API void mkwmp_voice_fx_hearing(int proximity, int range) {
+    audio::spatial::Params p;
+    p.range_m = static_cast<float>(range);
+    p.full_m = p.range_m / 8.0f;
+    p.pan_limit = 0.85f;
+    p.rear_lowpass = true;
+    audio::SetSpatialParams(p);
+    audio::SetVoiceMode(proximity ? audio::VoiceMode::Proximity : audio::VoiceMode::Open);
+}
+
+MKWMP_VOICE_API int mkwmp_voice_fx_radios(uint64_t *accounts, int cap) {
+    std::lock_guard lock(g.lock);
+    int n = 0;
+    for (const wire::Seat &s : g.state.seats) {
+        if (!accounts || n >= cap) break;
+        const bool on = s.account == g.account ? audio::RadioSending()
+                                               : audio::Running() && !Muted(g.mutes, s.account) && audio::SeatOnRadio(s.seat);
+        if (on) accounts[n++] = s.account;
+    }
+    return n;
+}
+
+MKWMP_VOICE_API int mkwmp_voice_fx_status(void) {
+    uint64_t on[wire::kMaxSeats];
+    const int n = mkwmp_voice_fx_radios(on, static_cast<int>(wire::kMaxSeats));
+    const bool mine = audio::RadioSending();
+    return (mine ? MKWMP_VOICE_FX_SENDING : 0) | (n > (mine ? 1 : 0) ? MKWMP_VOICE_FX_RADIO_HEARD : 0);
+}
+
 // ---- chat rooms and video
 
 MKWMP_VOICE_API int mkwmp_voice_room_api(void) { return MKWMP_VOICE_ROOM_API; }

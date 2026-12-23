@@ -203,7 +203,7 @@ def main():
     flags = ["-std=c++20", "-O2", "-Wall", "-Wextra", f"-I{SRC}", f"-I{OPUS / 'include'}"] + TARGETS[args.target][3]
     runs = []
     if args.test:
-        for name in ["voice_loudness_test", "voice_wire_test", "voice_video_test"]:
+        for name in ["voice_loudness_test", "voice_fx_test", "voice_wire_test", "voice_video_test"]:
             exe = build / f"{name}{exe_suffix}"
             link(zig, flags + [str(TESTS / f"{name}.cpp")], exe)
             runs.append(exe)

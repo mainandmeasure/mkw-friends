@@ -6,6 +6,7 @@
 // game go on. No network here: voice.cpp frames what Send gives it and hands back what arrives.
 #pragma once
 
+#include "voice_fx.h"
 #include "voice_spatial.h"
 
 #include <cstddef>
@@ -93,6 +94,12 @@ void SetPose(uint8_t seat, const spatial::Pose &talker, const spatial::Pose &sel
 void SetSpatialParams(const spatial::Params &params);
 // This player's voice is leaving the PC now.
 bool Sending();
+// The race in the voice (voice_fx.h): this player's kart and walkie-talkie now. Say it at least once a second: after
+// 1.5 s without a word the effects, the walkie-talkie and the place are gone. The first call also puts the kart's place
+// into the packets that leave. Any thread. It never opens a microphone and never overrides SetTransmit.
+void SetFx(const fx::Want &want);
+bool SeatOnRadio(uint8_t seat); // SeatTalking, over the walkie-talkie
+bool RadioSending();            // Sending, over the walkie-talkie
 
 // The device tests (mkwmp_voice.h's test API). The loudest sample of the voice that would leave the PC (after the mic
 // level), 0..1, since the last call (the call resets it). Any thread; one reader.

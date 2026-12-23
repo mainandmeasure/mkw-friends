@@ -36,6 +36,7 @@
 #include "voice_audio_platform.h"
 #include "voice_audio_testing.h"
 #include "voice_echo.h"
+#include "voice_fx.h"
 #include "voice_spatial.h"
 #include "voice_loudness.h"
 
@@ -131,6 +132,27 @@ spatial::Params g_params;           // Sanitized
 std::atomic<uint32_t> g_params_serial{0};
 spatial::Params SpatialParams() { std::lock_guard lock(g_params_lock); return g_params; }
 
+// The race in the voice (voice_fx.h): what the game side last said of this player's kart and walkie-talkie, and when.
+// Nothing said for kFxStaleMs: no kart, no walkie-talkie, no effect.
+constexpr int64_t kFxStaleMs = 1500;
+std::mutex g_fx_lock;
+fx::Want g_fx;
+int64_t g_fx_at = 0;
+std::atomic<bool> g_fx_used{false}, g_radio_sending{false};
+fx::Want FxWant() {
+    std::lock_guard lock(g_fx_lock);
+    return g_fx_used.load(std::memory_order_relaxed) && NowMs() - g_fx_at <= kFxStaleMs ? g_fx : fx::Want{};
+}
+// The game's world is right-handed, voice_spatial.h's left-handed: x is mirrored, for talker and listener alike.
+spatial::Pose PoseOf(bool has_kart, bool jumped, const float position[3], const float velocity[3]) {
+    spatial::Pose p;
+    p.position = {-position[0], position[1], position[2]};
+    p.velocity = {-velocity[0], velocity[1], velocity[2]};
+    p.has_car = has_kart;
+    p.jumped = jumped;
+    return p;
+}
+
 std::wstring MicChoice() { std::lock_guard lock(g_choice_lock); return g_mic_choice; }
 std::wstring OutputChoice() { std::lock_guard lock(g_choice_lock); return g_output_choice; }
 // The render endpoint voice plays to now (the chosen output while it opens, else the default's id; empty: none open).
@@ -193,7 +215,8 @@ public:
     void Restart() {
         fill_ = 0;
         subs_ = 0;
-        prev_sent_ = false;
+        prev_sent_ = forced_ = false;
+        g_radio_sending = false;
     }
 
 private:
@@ -225,7 +248,10 @@ private:
     }
     void Block() {
         // transmit released (push-to-talk let go, muted, voice off) during a spurt: end it now, not at the bundle's end
-        if (prev_sent_ && !g_allowed.load()) EndSpurt();
+        fx_.Step(FxWant(), prev_sent_);
+        g_radio_sending = g_allowed.load() && fx_.Now() != fx::Radio::Off;
+        // ... or the kart left the course, or the walkie-talkie's closing click is over and nobody speaks
+        if (prev_sent_ && (!g_allowed.load() || fx_.Blocked() || (fx_.RadioEnded() && !g_ptt.load() && since_voice_ > kHangoverSubs))) EndSpurt();
         if (subs_ == 0) bundle_ = std::clamp(g_bundle.load(), 3, kMaxBundle) == 6 ? 6 : 3; // a packet's size is fixed at its start
         agc_.Process(sub_, kSub, prev_voice_, kVoiceThreshold);
         // §15: "My microphone volume". After the AGC, which would undo any gain before it (echo cancellation works on
@@ -241,7 +267,13 @@ private:
         if (prev_voice_ >= kVoiceThreshold) since_voice_ = 0;
         else if (since_voice_ < 1000000) since_voice_++;
         if (since_voice_ <= kHangoverSubs) open_ = true;
-        for (int i = 0; i < kSub; i++) pcm_[subs_ * kSub + i] = clean[i] / 32768.0f;
+        float *out = pcm_ + subs_ * kSub;
+        for (int i = 0; i < kSub; i++) out[i] = clean[i] / 32768.0f;
+        if (fx_.Forced() && !forced_) { // opened by the walkie-talkie: nothing from before it goes out
+            if (!prev_sent_ && !open_) std::fill(pcm_, out, 0.0f);
+            forced_ = true;
+        }
+        fx_.Process(out, kSub);
         if (++subs_ == 2 * bundle_) Datagram();
     }
     void Datagram() {
@@ -249,12 +281,12 @@ private:
         frames_ += static_cast<uint32_t>(bundle_);
         subs_ = 0;
         const bool allowed = g_allowed.load(), ptt = g_ptt.load();
-        const bool send = allowed && (ptt || open_);
-        open_ = false;
+        const bool send = allowed && !fx_.Blocked() && (ptt || open_ || forced_);
+        open_ = forced_ = false;
         if (!send) { prev_sent_ = false; return; }
         if (!prev_sent_) opus_encoder_ctl(enc_, OPUS_RESET_STATE); // a new spurt; the receiver resets at a ts gap
         // the last packet of a spurt: the hangover runs out before the next block, unless new voice reopens it
-        const bool end = !ptt && since_voice_ + 1 > kHangoverSubs;
+        const bool end = !ptt && !fx_.Forced() && since_voice_ + 1 > kHangoverSubs;
         prev_sent_ = true;
         EncodeAndSend(bundle_, ts, static_cast<uint8_t>((end ? 1 : 0) | (ptt ? 2 : 0)));
     }
@@ -266,19 +298,33 @@ private:
         const uint32_t ts = frames_;
         frames_ += static_cast<uint32_t>(frames);
         subs_ = 0;
-        open_ = false;
+        open_ = forced_ = false;
         prev_sent_ = false;
         EncodeAndSend(frames, ts, static_cast<uint8_t>(1 | (g_ptt.load() ? 2 : 0)));
     }
     void EncodeAndSend(int frames, uint32_t ts, uint8_t flags) {
+        if (const int rate = fx_.Busy() ? 14000 : 6000; rate != bitrate_) { // hiss and a shifted voice need more than speech
+            bitrate_ = rate;
+            opus_encoder_ctl(enc_, OPUS_SET_BITRATE(rate));
+        }
         opus_repacketizer_init(rp_);
         for (int k = 0; k < frames; k++) {
             const int len = opus_encode_float(enc_, pcm_ + k * kFrame, kFrame, frames_buf_[k], static_cast<opus_int32>(sizeof frames_buf_[k]));
             if (len < 1) { Fail("the Opus encoder failed"); return; }
             if (opus_repacketizer_cat(rp_, frames_buf_[k], len) != OPUS_OK) { Fail("the Opus repacketizer failed"); return; }
         }
-        const opus_int32 size = opus_repacketizer_out(rp_, packet_, static_cast<opus_int32>(sizeof packet_));
+        opus_int32 size = opus_repacketizer_out(rp_, packet_, static_cast<opus_int32>(sizeof packet_));
         if (size < 1) { Fail("the Opus repacketizer failed"); return; }
+        if (g_fx_used.load() && size + fx::kNoteRoom <= 400) { // where the kart is, in padding every decoder skips
+            const fx::Want want = FxWant();
+            fx::Note note{fx_.Now(), want.has_kart, want.jumped, {}, {}};
+            std::copy(want.position, want.position + 3, note.position);
+            std::copy(want.velocity, want.velocity + 3, note.velocity);
+            if (opus_packet_pad(packet_, size, size + fx::kNoteRoom) == OPUS_OK) {
+                size += fx::kNoteRoom;
+                fx::WriteNote(packet_ + size - fx::kNoteSize, note);
+            }
+        }
         g_sending_until = (flags & 1) ? 0 : NowMs() + 20LL * frames + 60;
         try {
             send_(packet_, static_cast<size_t>(size), flags, seq_++, ts);
@@ -306,6 +352,9 @@ private:
     int fill_ = 0, subs_ = 0, bundle_ = 3, since_voice_ = 1000000;
     float prev_voice_ = 0.0f;
     bool open_ = false, prev_sent_ = false;
+    fx::Chain fx_;
+    bool forced_ = false; // the walkie-talkie was on in this bundle
+    int bitrate_ = 6000;
     uint16_t seq_ = 0;
     uint32_t frames_ = 0;
 };
@@ -317,6 +366,8 @@ struct Packet {
     uint16_t seq = 0;
     uint32_t ts = 0;
     int frames = 0;
+    fx::Radio radio = fx::Radio::Off;
+    bool placed = false; // it came with its kart's place
     std::vector<uint8_t> data;
 };
 
@@ -326,6 +377,8 @@ struct Seat {
     OpusDecoder *dec = nullptr;
     std::deque<Packet> buffer; // ordered by ts
     bool playing = false, ended = false;
+    fx::Radio radio = fx::Radio::Off; // of the packet that plays
+    bool placed = false;
     uint32_t next_ts = 0;
     int target = 1, waited = 0, concealed_run = 0, stable = 0;
     float pcm[kMaxBundle * kFrame] = {};
@@ -367,6 +420,15 @@ public:
         Packet p;
         p.seat = seat; p.seq = seq; p.ts = ts; p.flags = flags; p.frames = samples / kFrame;
         p.data.assign(opus, opus + size);
+        if (fx::Note note; fx::ReadNote(opus, size, note)) {
+            p.radio = note.radio;
+            p.placed = note.has_kart;
+            if (note.has_kart) {
+                const fx::Want me = FxWant();
+                SetPose(seat, PoseOf(true, note.jumped, note.position, note.velocity), PoseOf(me.has_kart, me.jumped, me.position, me.velocity));
+            }
+        }
+        radio_[seat] = p.radio != fx::Radio::Off;
         last_rx_[seat] = NowMs();
         std::lock_guard lock(inbox_mutex_);
         if (inbox_.size() < kMaxInbox) inbox_.push_back(std::move(p));
@@ -375,6 +437,7 @@ public:
     bool Talking(uint8_t seat) const {
         return seat < kSeats && !silenced_[seat].load() && NowMs() - last_rx_[seat].load() <= kTalkingMs;
     }
+    bool OnRadio(uint8_t seat) const { return Talking(seat) && radio_[seat].load(std::memory_order_relaxed); }
     // Talking and audible now: in proximity a talker beyond range is talking but not heard (gain under -60 dB).
     bool Heard(uint8_t seat) const { return Talking(seat) && audible_[seat].load(std::memory_order_relaxed) > 1e-3f; }
     void SetVolume(float v) { volume_ = std::clamp(std::isfinite(v) ? v : 0.0f, 0.0f, 1.0f); }
@@ -453,6 +516,9 @@ private:
                 s.pcm_pos = skip;
                 s.ended = (p.flags & 1) != 0;
                 s.concealed_run = 0;
+                s.placed = p.placed;
+                if (p.radio == fx::Radio::Manual && s.radio != fx::Radio::Manual) RadioKeyed(static_cast<int>(&s - seats_.data()));
+                s.radio = p.radio;
                 if (++s.stable > 500 && s.target > 1) { s.target = 1; s.stable = 0; } // 30 s without an underrun
                 return true;
             }
@@ -473,6 +539,26 @@ private:
             return true;
         }
         return false;
+    }
+    // Two walkie-talkies keyed within 200 ms of each other: they whistle at everybody for a moment.
+    void RadioKeyed(int seat) {
+        const uint64_t now = mixed_.load();
+        if (keyed_seat_ >= 0 && keyed_seat_ != seat && now - keyed_at_ <= kRate / 5 && now >= whistle_next_) {
+            whistle_ = kWhistle;
+            whistle_next_ = now + 10 * kRate;
+        }
+        keyed_seat_ = seat;
+        keyed_at_ = now;
+    }
+    void Whistle(float *out, float volume) {
+        for (int k = 0; k < kFrame && whistle_ > 0; k++, whistle_--) {
+            const float t = 1.0f - static_cast<float>(whistle_) / kWhistle;
+            whistle_phase_ += (1500.0f + 1100.0f * t * t + 60.0f * std::sin(200.0f * t)) / kRate;
+            whistle_phase_ -= std::floor(whistle_phase_);
+            const float s = 0.05f * volume * std::sin(3.14159265f * t) * std::sin(6.2831853f * whistle_phase_);
+            out[2 * k] += s;
+            out[2 * k + 1] += s;
+        }
     }
     // NR-7: the poses that arrived since the last frame, the mode and the tuning, for this frame's seats.
     void ApplyPoses() {
@@ -521,13 +607,23 @@ private:
             filled_[i] = filled;
             if (filled || decodes_ != decodes_before) talkers++;
         }
+        int radios = 0; // walkie-talkies at once share the air: three together are not three times as loud
+        for (int i = 0; i < kSeats; i++) radios += filled_[i] && seats_[i].radio != fx::Radio::Off;
+        const float share = radios > 1 ? 1.0f / std::sqrt(static_cast<float>(radios)) : 1.0f;
+        if (share < 1.0f)
+            for (int i = 0; i < kSeats; i++)
+                if (filled_[i] && seats_[i].radio != fx::Radio::Off)
+                    for (int k = 0; k < filled_[i]; k++) voice_[i][k] *= share;
         const double cost = QpcUs() - started; // decoding only: the complexity rule's input, as before
         const double t0 = static_cast<double>(mixed_.load()) / kRate;
         for (int i = 0; i < kSeats; i++) {
             if (silenced_[i].load()) continue;
-            spatial_[i].Process(voice_[i].data(), filled_[i], kFrame, out, t0, scene_, talkers_[i]);
+            // a walkie-talkie is heard by the whole room, and so is a player whose place is not known (no race, an older client)
+            const bool placed = seats_[i].placed && seats_[i].radio == fx::Radio::Off;
+            spatial_[i].Process(voice_[i].data(), filled_[i], kFrame, out, t0, placed ? scene_ : everywhere_, talkers_[i]);
             audible_[i].store(spatial_[i].AudibleGain(), std::memory_order_relaxed);
         }
+        if (whistle_ > 0) Whistle(out, volume);
         mixed_ += kFrame;
         limiter_.Process(out, kFrame); // mkwmp: the mix never passes -3 dBFS
         for (int k = 0; k < 2 * kFrame; k++) out[k] = std::clamp(out[k], -1.0f, 1.0f);
@@ -593,7 +689,12 @@ private:
     std::array<std::atomic<float>, kSeats> audible_{};
     std::array<loudness::Leveler, kSeats> levelers_;
     loudness::Limiter limiter_;
-    spatial::Scene scene_;
+    spatial::Scene scene_, everywhere_; // everywhere_: open mode, for the seats no place applies to
+    std::array<std::atomic<bool>, kSeats> radio_{};
+    static constexpr int kWhistle = kRate * 22 / 100;
+    int keyed_seat_ = -1, whistle_ = 0;
+    uint64_t keyed_at_ = 0, whistle_next_ = 0;
+    float whistle_phase_ = 0.0f;
     uint32_t params_serial_ = ~0u;
     std::atomic<uint64_t> mixed_{0}; // samples mixed
     std::mutex pose_mutex_;
@@ -1033,6 +1134,20 @@ void SetSpatialParams(const spatial::Params &params) {
     }
     g_params_serial++;
 }
+
+void SetFx(const fx::Want &want) {
+    std::lock_guard lock(g_fx_lock);
+    g_fx = fx::Sanitized(want);
+    g_fx_at = NowMs();
+    g_fx_used = true;
+}
+
+bool SeatOnRadio(uint8_t seat) {
+    FI_TRY_SESSION(lock, s);
+    return s && g_running.load() && seat < kSeats && s->mixer->OnRadio(seat);
+}
+
+bool RadioSending() { return Sending() && g_radio_sending.load(); }
 
 bool Sending() { return g_running.load() && g_allowed.load() && NowMs() < g_sending_until.load(); }
 

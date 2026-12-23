@@ -143,6 +143,36 @@ MKWMP_VOICE_API int mkwmp_voice_test_level(void);
 MKWMP_VOICE_API int mkwmp_voice_test_status(void); /* MKWMP_VOICE_TEST_* */
 MKWMP_VOICE_API void mkwmp_voice_test_stop(void);
 
+/* ---- The race in the voice: proximity, the walkie-talkie and what happens to the kart (voice_fx.h). MKWMP_VOICE_ABI
+ * stays 1: a library without this part has no mkwmp_voice_fx_api. The probe says where this player's kart is and what
+ * is happening to it, at least once a second (after 1.5 s of silence all of it ends by itself). The effects are done to
+ * the voice before it leaves, so everybody in the room hears them; the place goes with each voice packet, in padding
+ * that an older client skips, and is read by the listeners' libraries. None of this opens a microphone or gets past
+ * mute, voice off or being in no friend room. */
+#define MKWMP_VOICE_FX_API 1
+enum { MKWMP_VOICE_RADIO_OFF = 0, MKWMP_VOICE_RADIO_HELD = 1, MKWMP_VOICE_RADIO_HIT = 2 };
+typedef struct {
+    int32_t size;                   /* sizeof(mkwmp_voice_fx_state) */
+    int32_t radio;                  /* MKWMP_VOICE_RADIO_*: heard by the whole room, with the walkie-talkie's sound */
+    int32_t cut;                    /* off the course: a crackle, then silence until it is 0 again */
+    float semitones;                /* the pitch, -12..12 */
+    float wobble_hz, wobble;        /* the level swings that often, 0..1 deep */
+    int32_t has_kart, jumped;       /* position and velocity are good; it was put somewhere else since the last call */
+    float position[3], velocity[3]; /* the game's units and units a second, y up */
+} mkwmp_voice_fx_state;
+enum {
+    MKWMP_VOICE_FX_SENDING = 1,       /* this player's voice is leaving over the walkie-talkie now */
+    MKWMP_VOICE_FX_RADIO_HEARD = 2    /* somebody else's is heard */
+};
+typedef int (*mkwmp_voice_fx_api_fn)(void);
+MKWMP_VOICE_API int mkwmp_voice_fx_api(void); /* MKWMP_VOICE_FX_API */
+MKWMP_VOICE_API void mkwmp_voice_fx(const mkwmp_voice_fx_state *state);
+/* What this player hears: proximity 0 (everyone everywhere) or 1, and how far a voice carries, 20..1000 units. */
+MKWMP_VOICE_API void mkwmp_voice_fx_hearing(int proximity, int range);
+MKWMP_VOICE_API int mkwmp_voice_fx_status(void); /* MKWMP_VOICE_FX_* */
+/* The accounts heard over the walkie-talkie now (this player's own while it sends). Returns the count written. */
+MKWMP_VOICE_API int mkwmp_voice_fx_radios(uint64_t *accounts, int cap);
+
 #ifdef __cplusplus
 }
 #endif

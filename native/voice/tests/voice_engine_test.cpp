@@ -84,6 +84,91 @@ void Headless() {
     CHECK(!audio::Running());
 }
 
+// The race in the voice through the engine: a hit opens the walkie-talkie for a silent player, mute and a fall win over
+// it, and a voice is placed by the packet's own note.
+struct Heard { double left, right; };
+Heard Play(const std::vector<Packet> &sent, uint8_t seat) {
+    for (const Packet &p : sent) audio::Receive(seat, p.seq, p.ts, p.flags, p.data.data(), p.data.size());
+    std::vector<float> mix(2 * 9600);
+    audio::testing::PullMixStereo(mix.data(), 9600);
+    Heard h{0, 0};
+    for (size_t i = 0; i < 9600; i++) h.left += mix[2 * i] * mix[2 * i], h.right += mix[2 * i + 1] * mix[2 * i + 1];
+    std::vector<float> rest(2 * 96000); // the next one starts from silence
+    audio::testing::PullMixStereo(rest.data(), 96000);
+    return {std::sqrt(h.left / 9600), std::sqrt(h.right / 9600)};
+}
+
+void Race() {
+    std::mutex lock;
+    std::vector<Packet> sent;
+    CHECK(audio::testing::StartHeadless([&](const uint8_t *opus, size_t size, uint8_t flags, uint16_t seq, uint32_t ts) {
+        std::lock_guard l(lock);
+        sent.push_back({std::vector<uint8_t>(opus, opus + size), flags, seq, ts});
+    }));
+    audio::testing::SetClockMs(5000);
+    std::vector<float> block(480);
+    int t = 0;
+    auto speak = [&](const audio::fx::Want &want, int blocks, float level) {
+        sent.clear();
+        for (int n = 0; n < blocks; n++) {
+            for (float &x : block) x = level * static_cast<float>(std::sin(2 * 3.14159265 * 440.0 * t++ / 48000.0));
+            audio::SetFx(want);
+            audio::testing::ProcessCapture(block.data(), block.size(), 48000, 1);
+        }
+        return sent;
+    };
+    audio::fx::Want quiet, radio, fall, here;
+    radio.radio = audio::fx::Radio::Auto;
+    fall.cut = true, fall.radio = audio::fx::Radio::Manual;
+    here.has_kart = true;
+
+    audio::SetTransmit(true, false);
+    CHECK(speak(quiet, 60, 0.0f).empty());          // voice activation: silence is not sent
+    std::vector<Packet> hit = speak(radio, 60, 0.0f); // ... but a hit opens the microphone
+    CHECK(hit.size() >= 9);
+    audio::fx::Note note;
+    for (const Packet &p : hit) CHECK(p.data.size() <= 400 && audio::fx::ReadNote(p.data.data(), p.data.size(), note) && note.radio == audio::fx::Radio::Auto);
+    CHECK(audio::RadioSending());
+    std::vector<Packet> after = speak(quiet, 60, 0.0f); // and it closes by itself, with the end said
+    std::printf("race: a hit sent %zu packets, %zu after it\n", hit.size(), after.size());
+    CHECK(after.size() >= 1 && after.size() <= 4 && (after.back().flags & 1) && !audio::RadioSending());
+    audio::SetTransmit(false, false);
+    CHECK(speak(radio, 60, 0.3f).empty());          // muted: nothing opens it
+    audio::SetTransmit(true, true);
+    CHECK(speak(here, 60, 0.3f).size() >= 9);
+    std::vector<Packet> gone = speak(fall, 60, 0.3f);
+    std::printf("race: a fall sent %zu packets\n", gone.size());
+    CHECK(gone.size() <= 3 && !gone.empty() && (gone.back().flags & 1));
+
+    // the talker 20 units towards -x; the listener at the origin faces +z in a right-handed world: that is the right ear
+    here.position[0] = -20;
+    const std::vector<Packet> beside = speak(here, 60, 0.3f);
+    here.position[0] = 500;
+    const std::vector<Packet> away = speak(here, 60, 0.3f);
+    here.radio = audio::fx::Radio::Manual;
+    const std::vector<Packet> called = speak(here, 60, 0.3f);
+    here.radio = audio::fx::Radio::Off;
+    here.position[0] = 0;
+    audio::SetFx(here);
+    audio::SetVoiceMode(audio::VoiceMode::Proximity);
+    Heard h = Play(beside, 5);
+    std::printf("race: 20 beside: left %.4f right %.4f\n", h.left, h.right);
+    CHECK(h.right > 0.01 && h.right > 1.5 * h.left && h.left > 0);
+    h = Play(away, 6);
+    std::printf("race: 500 away: left %.5f right %.5f\n", h.left, h.right);
+    CHECK(h.left < 1e-4 && h.right < 1e-4);
+    h = Play(called, 7);
+    std::printf("race: 500 away on the walkie-talkie: left %.4f right %.4f\n", h.left, h.right);
+    CHECK(h.left > 0.01 && std::fabs(h.left - h.right) < 1e-6);
+    CHECK(audio::SeatOnRadio(7) && !audio::SeatOnRadio(6));
+    audio::SetFx(quiet); // no kart of one's own (the menus): everybody is heard
+    h = Play(away, 8);
+    CHECK(h.left > 0.01 && std::fabs(h.left - h.right) < 1e-6);
+    audio::SetVoiceMode(audio::VoiceMode::Open);
+    audio::testing::SetClockMs(-1);
+    audio::Stop();
+}
+
 struct Fake : audio::testing::FakeDevices {
     bool monitors_only = false;
     std::atomic<bool> hang_render{false};
@@ -182,6 +267,7 @@ void Log(const char *format, ...) {
 
 int main() {
     Headless();
+    Race();
     static Fake fake; // outlives every worker, the abandoned ones included
     FakeListenOnly(fake);
     FakeStuck(fake);
