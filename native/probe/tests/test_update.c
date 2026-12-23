@@ -624,6 +624,21 @@ int main(int argc, char **argv) {
            !strcmp(whatsnew_notes(2), "no list"));
     assert(!whatsnew_version(3) && whatsnew_parse("", 0) == 0);
     printf("what's new: the changelog's releases, their highlights and notes\n");
+    api("newer");
+    start(MKW_UI_HOST_GAME, "1.0.0");
+    asked = hits();
+    assert(UPDATE_WATCH_SECONDS == 3600);
+    assert(!update_watch(0) && !update_watch(86401));
+    assert(update_watch(1) && !update_watch(1));
+    v = settled();
+    assert(v.state == UPDATE_AVAILABLE && hits() == asked + 1);
+    for (uint64_t end = plat_ms() + 15000; plat_ms() < end && hits() < asked + 2; plat_sleep_ms(100)) {}
+    v = settled();
+    assert(v.state == UPDATE_AVAILABLE && hits() == asked + 2);
+    assert(fake_ui_count(MKW_UI_TOAST) == 0);   // same version was already announced above
+    assert(fake_ui_close() == 1 && online_core_threads() == 0);
+    assert(!update_watch(1));
+    printf("update watch: startup, repeat, no duplicate toast, worker shutdown OK\n");
     printf("test_update: OK\n");
     return 0;
 }

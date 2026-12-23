@@ -430,7 +430,9 @@ int main(int argc, char **argv) {
     assert(has("canvas cam.preview 640x360\n"));
     // the preview asks for the settings' camera, mirror off, at the page's size
     wait_ge(&fc.start_calls, 1);
+    plat_lock(&g_clock);   // c_start publishes the call count and arguments under this lock
     assert(!strcmp(fc.device, "cam-b") && fc.width == 320 && fc.height == 180 && fc.fps == 15 && fc.mirror == 0);
+    plat_unlock(&g_clock);
     build_page("camera-test", 0);
     assert(has("busy \"Waiting for the first picture...\"\n") || has("busy \"Starting the camera...\"\n"));
     assert(has("text dim \"Camera: USB camera\"\n") && has("row_toggle cam.mirror \"Mirror my picture\" off\n"));

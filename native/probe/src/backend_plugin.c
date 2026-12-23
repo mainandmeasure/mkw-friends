@@ -622,6 +622,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
         // the first Online Play of the run: one check for a newer mod on the core's worker, a toast when there is one
         npln_on_online_requested(online_requested);
+        update_watch(UPDATE_WATCH_SECONDS);   // and at the start, then every hour
         // every Online Play: "Playing as ..." once online, or the overlay's Online tab while online play is not set up
         npln_on_online_click(online_click);
         if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
@@ -697,7 +698,11 @@ MKW_PLUGIN_EXPORT int mkw_ui_init(const MkwUiApi *ui, uint32_t ui_version, const
         ui->log(ui->ctx, "start screen: mode %s%s", mkwmp_mode_name(g_mode),
                 g_mode == MKWMP_MODE_LAUNCHER ? " (the MKWMP launcher runs: it shows online play, the mod registers nothing)" : "");
     }
-    if (g_mode != MKWMP_MODE_NATIVE || mkwmp_ui_start(ui, MKWMP_VERSION)) return 0;
+    if (g_mode != MKWMP_MODE_NATIVE) return 0;
+    if (mkwmp_ui_start(ui, MKWMP_VERSION)) {
+        update_watch(UPDATE_WATCH_SECONDS);   // a newer version is looked for at the start and every hour
+        return 0;
+    }
     if (message) *message = no_start;
     return 1;
 }
