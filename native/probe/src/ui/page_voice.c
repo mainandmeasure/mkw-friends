@@ -459,6 +459,16 @@ static void mutes_list(const MkwUiBuilder *b, const char *list_id, const char *e
     b->list_end(b);
 }
 
+static void voice_toggle(const MkwUiBuilder *b, const char *id, int on) {
+    if (b->row_toggle(b, id, kText.voice_on, kText.voice_on_desc, &on)) {
+        plat_lock(&g_lock);
+        V.voice = on;
+        plat_unlock(&g_lock);
+        changed(W_VOICE);
+        if (!on) voicedev_test_end();
+    }
+}
+
 static void build_options(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
@@ -477,14 +487,7 @@ static void build_options(const MkwUiBuilder *b, void *user) {
         b->busy(b, kText.reading);
         return;
     }
-    int on = s.voice;
-    if (b->row_toggle(b, "voice.on", kText.voice_on, kText.voice_on_desc, &on)) {
-        plat_lock(&g_lock);
-        V.voice = on;
-        plat_unlock(&g_lock);
-        changed(W_VOICE);
-        if (!on) voicedev_test_end();
-    }
+    voice_toggle(b, "voice.on", s.voice);
     if (s.voice) {
         voice_rows(b, &s, &v);
         fx_rows(b);
@@ -579,6 +582,10 @@ static void build_room(const MkwUiBuilder *b, void *user) {
                 voicedev_mute(p->account, strcmp(name, kText.player) ? name : "", !muted);   // a name the list does not know is not kept
         }
         b->list_end(b);
+        if (s.loaded) {
+            voice_toggle(b, "room.voice", s.voice);
+            if (s.voice) fx_rows(b);
+        }
     }
     b->section(b, kText.muted_entry);
     mutes_list(b, "voice.muted", kText.muted_none);

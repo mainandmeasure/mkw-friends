@@ -586,11 +586,20 @@ int main(int argc, char **argv) {
     page_voice_settings_read();
     for (uint64_t until = plat_ms() + 20000; plat_ms() < until && !has("for the camera only"); plat_sleep_ms(2)) build("online/voice", 0);
     assert(has("icon=mic warn\n"));
+    assert(has("row_toggle room.voice") && !has("row_toggle voice.prox"));
+    fake_ui_value_int("room.voice", 1);
+    build("online/voice", 0);
+    wait_setting("voice", "1");
+    build("online/voice", 0);
+    assert(has("row_toggle voice.prox") && has("row_toggle voice.radio_btn"));
+    fake_ui_value_int("room.voice", 0);
+    build("online/voice", 0);
+    wait_setting("voice", "0");
     // no friend room (a matchmade race): no voice here
     fv.room_id = 0;
     build("online/voice", 0);
     assert(has("card voice.state \"No voice here\" \"Voice and the camera exist only in a private friend room (Online, Friends). A matchmade race or battle has none.\" icon=mic normal\n"));
-    assert(!has("list_item vp."));
+    assert(!has("list_item vp.") && !has("row_toggle room.voice") && !has("row_toggle voice.prox"));
     fv.room_known = 0;
     build("online/voice", 0);
     assert(has("card voice.state \"No voice here\""));

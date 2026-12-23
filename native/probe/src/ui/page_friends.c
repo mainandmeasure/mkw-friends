@@ -9,6 +9,7 @@
 #include "page_friends.h"
 
 #include "../online/core.h"
+#include "../online/lobby.h"
 #include "../online/friendsvc.h"
 #include "../plat.h"
 #include "discord_avatar.h"
@@ -23,7 +24,7 @@
 static const struct {
     const char *title, *reading, *summary, *add, *add_hint, *add_button, *asking, *loading, *on_server, *empty, *register_first,
         *no_consent, *locked_title, *locked_text, *name_rule, *requests, *friends, *sent, *wants, *request_sent, *playing,
-        *online, *offline, *accept, *decline, *cancel, *remove, *remove_again, *more, *in_game, *playing_other, *playing_game;
+        *all, *no_matches, *online, *offline, *accept, *decline, *cancel, *remove, *remove_again, *more, *in_game, *playing_other, *playing_game;
     const char *note[6];     // FRIENDS_NOW ... FRIENDS_REMOVED by FriendsNote
     const char *error[15];   // from FRIENDS_E_FIRST (FRIENDS_E_DISCORD_REQUIRED: mkwmp_discord_link_text)
 } kFriendsEn = {
@@ -48,6 +49,8 @@ static const struct {
     .wants = K("friends.wants", "wants to be friends"),
     .request_sent = K("friends.request_sent", "request sent"),
     .playing = K("friends.playing", "Racing"),
+    .all = K("friends.all", "All"),
+    .no_matches = K("friends.no_matches", "No friends match this filter."),
     .online = K("friends.online", "Online"),
     .offline = K("friends.offline", "Offline"),
     .accept = K("friends.accept", "Accept"),
@@ -110,12 +113,44 @@ enum { SHOWN_FRIENDS = 250, SHOWN_REQUESTS = 50 };   // a build holds 512 descri
 
 // The page's own state: the runtime's UI thread only.
 static struct {
+    char source_account[64], source_server[256];   // a prefilled name belongs only to this account
+    int filter;          // all, online, racing in this game
     char add[64];        // the "add a friend" field
     int local;           // LOCAL_*: the page's own line, in the note's place
     char confirm[48];    // the item whose Remove was pressed once ("rm:Luna")
 } P;
 
 static void page_reset(void) { memset(&P, 0, sizeof P); }
+
+// Navigation only. The lobby displays a name, not proof of ownership. Never send a request here.
+static struct {
+    char tag[SEATAPI_NAME_MAX + 1], account[64], server[256];
+} pending;
+void mkwmp_player_friend_row(const MkwUiBuilder *b, const char *handle, const char *name) {
+    static FriendsvcView roster;
+    OnlineSnapshot s;
+    friendsvc_view(&roster);
+    online_core_snapshot(&s);
+    if (!roster.loaded || roster.state != FRIENDSVC_ON || !lobby_ci_equal(s.name, roster.name) ||
+        !seatapi_name_ok(name) || lobby_ci_equal(s.name, name)) return;
+    const SeatApiFriends *l = &roster.list;
+    for (int i = 0; i < l->nfriends; i++)
+        if (lobby_ci_equal(l->friends[i].name, name)) { b->text(b, MKW_UI_TONE_OK, kFriends.title); return; }
+    for (int i = 0; i < l->noutgoing; i++)
+        if (lobby_ci_equal(l->outgoing[i].name, name)) { b->text(b, MKW_UI_TONE_DIM, kFriends.request_sent); return; }
+    int incoming = 0;
+    for (int i = 0; i < l->nincoming; i++) incoming |= lobby_ci_equal(l->incoming[i].name, name);
+    char id[64];
+    snprintf(id, sizeof id, "pl.friend.%s.%s", handle, name);
+    if (!b->row_action(b, id, incoming ? kFriends.wants : kFriends.add, name, NULL)) return;
+    pending.tag[0] = 0;
+    if (!incoming) {
+        snprintf(pending.tag, sizeof pending.tag, "%s", name);
+        snprintf(pending.account, sizeof pending.account, "%s", s.name);
+        snprintf(pending.server, sizeof pending.server, "%s", s.server);
+    }
+    if (!ui_open("friends")) pending.tag[0] = 0;
+}
 
 // 1 when key's action was pressed for the second time; the first press only arms it.
 static int confirmed(const char *key) {
@@ -173,6 +208,8 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
     friendsvc_view(&V);
     OnlineSnapshot s;
     online_core_snapshot(&s);
+    if (P.source_account[0] && (strcmp(s.server, P.source_server) || strcmp(s.name, P.source_account) ||
+        !s.consent || !s.has_pin || (V.loaded && !lobby_ci_equal(V.name, s.name)))) page_reset();
     if (V.state == FRIENDSVC_OFF || (V.state == FRIENDSVC_NO_ACCOUNT && !s.account_read)) {
         b->busy(b, kFriends.reading);
         return;
@@ -200,8 +237,9 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
         P.add[k] = 0;
         P.local = LOCAL_NONE;
     }
-    if (V.busy) b->disabled(b, 1);
-    if (b->button(b, "fr.add.go", kFriends.add_button, MKW_UI_BUTTON_PRIMARY) && !V.busy) {
+    int blocked = V.busy || (P.source_account[0] && (!V.loaded || V.state != FRIENDSVC_ON));
+    if (blocked) b->disabled(b, 1);
+    if (b->button(b, "fr.add.go", kFriends.add_button, MKW_UI_BUTTON_PRIMARY) && !blocked) {
         if (!seatapi_name_ok(P.add)) {
             P.local = LOCAL_NAME_RULE;
             friendsvc_note_clear();
@@ -211,7 +249,7 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
         }
         ui_invalidate();
     }
-    if (V.busy) b->disabled(b, 0);
+    if (blocked) b->disabled(b, 0);
 
     // exactly one message line
     note_text(&V, line, sizeof line);
@@ -223,6 +261,19 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
     if (!V.loaded) return;
 
     const SeatApiFriends *l = &V.list;
+    if (l->nfriends > 0) {
+        const char *filters[] = {kFriends.all, kFriends.online, kFriends.playing};
+        int selected = P.filter;
+        if (b->row_choice(b, "fr.filter", kFriends.title, NULL, filters, 3, &selected) &&
+            selected >= 0 && selected < 3 && selected != P.filter) {
+            P.filter = selected;
+            P.confirm[0] = 0;
+            ui_invalidate();
+        }
+    } else {
+        P.filter = 0;
+        P.confirm[0] = 0;
+    }
     if (l->nincoming > 0) {
         snprintf(line, sizeof line, kFriends.requests, l->nincoming);
         b->section(b, line);
@@ -239,8 +290,14 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
     if (l->nfriends > 0) {   // as the server orders them: racing, online, offline, by name in each
         snprintf(line, sizeof line, kFriends.friends, V.online);
         b->section(b, line);
-        b->list_begin(b, "fr.list", NULL);
-        for (int i = 0; i < l->nfriends && i < SHOWN_FRIENDS; i++) {
+        b->list_begin(b, "fr.list", kFriends.no_matches);
+        int matches = 0, armed_visible = 0;
+        for (int i = 0; i < l->nfriends; i++) {
+            const SeatApiFriend *f = &l->friends[i];
+            int playing = !strcmp(f->state, "playing");
+            if (P.filter == 1 && !playing && strcmp(f->state, "online")) continue;
+            if (P.filter == 2 && (!playing || !in_this_game(f->game))) continue;
+            if (++matches > SHOWN_FRIENDS) continue;
             char key[48], state[160];
             snprintf(id, sizeof id, "fr.f.%s", l->friends[i].name);
             snprintf(key, sizeof key, "rm:%s", l->friends[i].name);
@@ -248,9 +305,11 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
             if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(&l->friends[i], state, sizeof state), discord_avatar_texture(l->friends[i].avatar_url), friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
                 confirmed(key))
                 friendsvc_act(FRIENDS_REMOVE, l->friends[i].name);
+            if (!strcmp(P.confirm, key)) armed_visible = 1;
         }
         b->list_end(b);
-        more_line(b, l->nfriends, SHOWN_FRIENDS);
+        if (!armed_visible) P.confirm[0] = 0;
+        more_line(b, matches, SHOWN_FRIENDS);
     }
     if (l->noutgoing > 0) {
         snprintf(line, sizeof line, kFriends.sent, l->noutgoing);
@@ -274,6 +333,12 @@ static void build_friends(const MkwUiBuilder *b, void *user) {
     int drawer = user != NULL && plat_load(&g_drawer);
     if (b->opened) {
         page_reset();
+        if (user && pending.tag[0]) {
+            snprintf(P.add, sizeof P.add, "%s", pending.tag);
+            snprintf(P.source_account, sizeof P.source_account, "%s", pending.account);
+            snprintf(P.source_server, sizeof P.source_server, "%s", pending.server);
+        }
+        memset(&pending, 0, sizeof pending);
         friendsvc_note_clear();
         friendsvc_wake();   // the account may have changed in Options since
     }
@@ -392,6 +457,7 @@ static void build_notifications(const MkwUiBuilder *b, void *user) {
 
 int mkwmp_page_friends_register(int notifications_order, int online_order) {
     page_reset();
+    memset(&pending, 0, sizeof pending);
     plat_store(&g_notify_read, 0);
     plat_lock(&g_badge_lock);
     g_badge_online = g_badge_requests = g_badge_total = -1, g_online_order = online_order, g_shortcut = -1;

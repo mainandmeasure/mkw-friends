@@ -283,10 +283,11 @@ static void test_service(void) {
     assert(!strncmp(g_text, "row_text fr.add ", 16));
     EXPECT_HAS("row_text fr.add \"Add a friend\" \"\" cap=17 flags=0 hint=\"Add a friend by gamertag\"\n" FAKE_PASTE("fr.add.paste")
                "button fr.add.go \"Add\" primary\n"
-               "text dim \"Friends are kept on the server, and are your friends in the game.\"\n"
-               "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
+               "text dim \"Friends are kept on the server, and are your friends in the game.\"\n");
+    EXPECT_HAS("row_choice fr.filter \"Friends\" 0");
+    EXPECT_HAS("section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
                "list_item fr.in.Dan \"Dan\" \"wants to be friends\" icon=avatar [Accept|Decline]\nlist_end\n"
-               "section \"FRIENDS" DOT "1 ONLINE\"\nlist_begin fr.list\n"
+               "section \"FRIENDS" DOT "1 ONLINE\"\nlist_begin fr.list \"No friends match this filter.\"\n"
                "list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n"
                "list_item fr.f.Bia \"Bia\" \"Offline\" icon=avatar [Remove Friend]\nlist_end\n");
     EXPECT_NOT("SENT");
@@ -294,6 +295,17 @@ static void test_service(void) {
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 0, g_text, sizeof g_text) > 5);
     EXPECT_HAS("section \"Friends\"\ntext dim \"1 of 2 online\"\n");
     EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n");
+    fake_ui_value_int("fr.filter", 1);
+    build(0);
+    EXPECT_HAS("row_choice fr.filter \"Friends\" 1");
+    EXPECT_HAS("\"Online\" icon=avatar");
+    EXPECT_NOT("\"Offline\" icon=avatar");
+    EXPECT_HAS("list_begin fr.in");
+    fake_ui_value_int("fr.filter", 2);
+    build(0);
+    EXPECT_HAS("list_begin fr.list \"No friends match this filter.\"\nlist_end");
+    fake_ui_value_int("fr.filter", 0);
+    build(0);
     // the badges: requests on the dock icon, the home bar's Y shortcut and the tab's entry; "1 of 2 online" in the
     // drawer's header; no side entry (the chip of before). No toast for the first list.
     WAIT((dump(), strstr(g_text, "page friends content \"Friends\" drawer icon=friends \"1 of 2 online\"\n")));
@@ -325,12 +337,24 @@ static void test_service(void) {
     build(0);
     EXPECT_HAS("list_item fr.f.Bia \"Bia\" \"Racing\" icon=avatar [Remove Friend]\nlist_item fr.f.Ana \"Ana\" \"Online\"");
 
+    fake_ui_value_int("fr.filter", 2);
+    build(0);
+    EXPECT_HAS("\"Racing\" icon=avatar");
+    EXPECT_NOT("\"Online\" icon=avatar");
+    fake_ui_value_int("fr.filter", 0);
+    build(0);
+
     // ---- an Identity Provider says the game: its name, or that it is another one
     fake_post("{\"states\":{\"Ana\":\"playing\"},\"games\":{\"Ana\":[\"starfoxmp\",\"StarFox\"]}}");
     WAIT(has_toast("Ana is playing StarFox"));
     dump();
     EXPECT_NOT("\"Ana is playing StarFox\" \"Your friend is in MKW online.\"");
     WAIT((build(0), strstr(g_text, "list_item fr.f.Ana \"Ana\" \"Playing StarFox\" icon=avatar")));
+    fake_ui_value_int("fr.filter", 2);
+    build(0);
+    EXPECT_NOT("Playing StarFox");
+    fake_ui_value_int("fr.filter", 0);
+    build(0);
     fake_post("{\"states\":{\"Ana\":\"online\"}}");
     WAIT(state_of("Ana") == 1);
     fake_post("{\"states\":{\"Bia\":\"playing\"},\"games\":{\"Bia\":[\"mkwmp\",\"MKW\"]}}");

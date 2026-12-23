@@ -3,6 +3,7 @@
 // Current Lobby and the page of one player, and the hooks' way into the mod's own lobby: see page_lobby.h. A build
 // copies the lobby (only when it changed) and formats text: no request, no file, no wait.
 #include "page_lobby.h"
+#include "page_friends.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
@@ -113,14 +114,18 @@ int mkwmp_report_offered(void) {
     return s.server[0] != 0;
 }
 
-int mkwmp_can_report_to_host(const char *server, const char *name, int local) {
+static int same_server_player(const char *server, const char *name, int local) {
     OnlineSnapshot s;
     char host[300];
-    if (local || !mkwmp_report_offered()) return 0;
+    if (local) return 0;
     online_core_snapshot(&s);
     if (!s.name[0] || !s.has_pin || !s.consent || !seatapi_name_ok(name) || lobby_ci_equal(name, s.name)) return 0;
     account_server_host(s.server, host, sizeof host);
     return host[0] && lobby_ci_equal(server ? server : "", host);
+}
+
+int mkwmp_can_report_to_host(const char *server, const char *name, int local) {
+    return mkwmp_report_offered() && same_server_player(server, name, local);
 }
 
 // "MKWRecompMP server · mkw.example.net".
@@ -343,6 +348,7 @@ static void build_player_lobby(const MkwUiBuilder *b) {
     }
     b->list_end(b);
     if (m->local) return;   // nobody reports themselves
+    if (same_server_player(v->server, m->name, m->local)) mkwmp_player_friend_row(b, m->id, m->name);
     if (mkwmp_can_report_to_host(v->server, m->name, m->local)) {
         if (b->button(b, "pl.report", kLobby.host, MKW_UI_BUTTON_PRIMARY)) {
             lobby_report_brief(m, SEATAPI_REPORT_DETAILS_MAX, g_text, sizeof g_text);

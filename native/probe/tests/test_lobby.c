@@ -494,12 +494,24 @@ static void test_pages(void) {
     assert(mkwmp_can_report_to_host(host, "Rafa", 0) && !mkwmp_can_report_to_host(host, "Rafa", 1) &&
            !mkwmp_can_report_to_host("other.example", "Rafa", 0) && !mkwmp_can_report_to_host(host, "luz", 0) &&
            !mkwmp_can_report_to_host(host, "no name", 0) && !mkwmp_can_report_to_host(host, "", 0));
+    // A lobby name opens a draft only. The next ordinary visit has an empty field.
+    WAIT((PAGE("player", 0), strstr(g_text, "row_action pl.friend.")));
+    char row_id[64];
+    assert(sscanf(strstr(g_text, "row_action pl.friend."), "row_action %63s", row_id) == 1);
+    fake_ui_press(row_id);
+    PAGE("player", 0);
+    assert(!strcmp(fake_ui_opened(), "friends"));
+    PAGE("friends", 1);
+    snprintf(want, sizeof want, "row_text fr.add \"Add a friend\" \"%s\"", LV.members[1].name);
+    HAS(want);
+    PAGE("friends", 1);
+    HAS("row_text fr.add \"Add a friend\" \"\"");
     // this console's own player: no report of any kind
     fake_ui_press("lb.p2");
     LOBBY(0);
     PAGE("player", 1);
     HAS("section \"Luz\"\ntext dim \"You\"\n");
-    assert(!strstr(g_text, "pl.report") && !strstr(g_text, "pl.copy"));
+    assert(!strstr(g_text, "pl.report") && !strstr(g_text, "pl.copy") && !strstr(g_text, "pl.friend."));
     printf("pages: the lobby as the game tells it, a rename and a flag said at once, a player\n");
 
     // ---- Report Abuse, opened from the player: the name and, as the details, the id and the names

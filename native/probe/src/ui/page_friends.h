@@ -19,6 +19,8 @@
 // notifications_order), adds the side entry and the entry online/friends at online_order, and starts the friends
 // service on the running core. 1 done.
 int mkwmp_page_friends_register(int notifications_order, int online_order);
+// The currently selected lobby player, on the UI thread. Opens the normal Add form for review.
+void mkwmp_player_friend_row(const MkwUiBuilder *b, const char *handle, const char *name);
 // The badges and the count from the lists as they are now (the friends service calls it at every change). Any thread.
 void mkwmp_page_friends_badges(void);
 
