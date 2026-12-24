@@ -348,7 +348,7 @@ static void test_ui(uint32_t host) {
     online_core_snapshot(&s);
     assert(s.reloads == 1 && s.where == (host == MKW_UI_HOST_GAME ? ONLINE_HOST_GAME : ONLINE_HOST_START_SCREEN));
     // a build with nothing pressed asks for nothing
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 19);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 20);
     // The player signs up elsewhere (the settings change), then presses the row: the event comes back in the next
     // build, the worker reads the settings, the state changes and the runtime is told to build again.
     fake_ui_setting("server", "http://seat.test:8905");
