@@ -10,12 +10,12 @@ From Current Lobby, select another player. On the same server, Add a friend open
 
 ## Talk in a private friend room
 
-Voice starts enabled unless you turn it off. Open Online and choose Voice to change the private-room voice preference, hearing distance, proximity, L3 radio and effects. These settings also apply to future rooms. Use Options for microphone and speaker selection.
+Hold Start (+) for two seconds, anywhere in the game, for the quick menu: your microphone, the volume, funny voices and your friends. Voice starts enabled unless you turn it off. Open Online and choose Voice to change the private-room voice preference, hearing distance, proximity, L3 radio and effects. These settings also apply to future rooms. Use Options for microphone and speaker selection.
 
 - Hold L3 to speak to the whole room. Release it to return to proximity voice.
 - Hit radio is a separate switch. With it enabled, a hit can briefly send your voice to the whole room even when you are not holding L3. Turn it off for manual radio only.
 - Version 1.0.0 supports the experimental hit effects. The effect triggers and distance still need real races and headset testing.
-- Matchmade races have no voice channel. Lobby membership and server rules still apply.
+- In a matchmade race, friends who both have OpenSmash Friends 3.6.0 or newer talk by themselves. Everybody else has no voice there.
 
 ## Build status
 

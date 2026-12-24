@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.21+friends.4 — 2026-12-24
+
+- **Hold Start (+) for two seconds, anywhere in the game:** My Mic, Friends' Volume, Funny Voices, Hear Friends and Play Together. A short press still pauses. In an online race you keep driving: the menu uses only the D-pad.
+- **Voice Chat and Friends' Volume are in the game's own Settings** too.
+- **Friends from OpenSmash Friends become friends here by themselves**, and friends who meet in a matchmade race talk by themselves. New, tested on one PC only.
+- **The right microphone by itself:** one that delivers nothing, or a remote-play one, comes last.
+- Much quieter notices.
+- All of it needs OpenSmash Friends 3.6.0 or newer on both PCs.
+
 ## 2.0.21+friends.3 — 2026-12-24
 
 - **A game folder moved to another PC finds its files again.** When the path to the game files in mkw.ini does not work on this PC, the start screen uses the romfs folder beside the game's folder, or the one in it, and opens again. A path that works is never touched, and nothing is chosen for you when both fit. Only that one line changes, and the old file is kept beside it.
