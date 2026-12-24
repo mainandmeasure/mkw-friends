@@ -305,6 +305,23 @@ static int version_ok(const char *v) {
     return 1;
 }
 
+// "lobbies": {"Normal24": 1, "Survival24": 2}: how many are open in each mode; one this mod does not know is left out.
+static void lobbies_read(const char *json, SeatApiStatus *s) {
+    const char *b, *e;
+    if (!seatapi_json_span(json, "lobbies", &b, &e) || *b != '{') return;
+    s->lobbies_known = 1;
+    for (const char *p = b; p < e; p++) {
+        static const char *const kModes[3] = {"\"Normal", "\"Survival", "\"Battle"};
+        for (int i = 0; i < 3; i++) {
+            size_t n = strlen(kModes[i]);
+            if ((size_t)(e - p) <= n || strncmp(p, kModes[i], n)) continue;
+            const char *c = memchr(p, ':', (size_t)(e - p));
+            int v = c ? atoi(c + 1) : 0;
+            if (v > 0 && v < 10000) s->lobbies[i] += v;
+        }
+    }
+}
+
 SeatApiResult seatapi_status(const char *base, SeatApiStatus *s) {
     enum { CAP = 24576 };   // lobbyCa is at most 16 KiB of PEM
     memset(s, 0, sizeof *s);
@@ -326,6 +343,7 @@ SeatApiResult seatapi_status(const char *base, SeatApiStatus *s) {
     if (seatapi_json_int(out, "seated", &v)) s->seated = (int)v;
     if (seatapi_json_int(out, "queued", &v)) s->queued = (int)v;
     s->report_kinds = seatapi_report_kinds(out);
+    lobbies_read(out, s);
     seatapi_json_str(out, "name", s->name, sizeof s->name);
     const char *b, *e;
     char privacy[200];

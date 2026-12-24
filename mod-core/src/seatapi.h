@@ -110,6 +110,8 @@ typedef struct {
     // itself must make the game trust it before the game's first connection; nothing in the mod core does (README.md)
     char *lobby_ca;
     int seats_total, seated, queued;
+    int lobbies[3];        // open matchmade lobbies (`lobbies`, by mode): races, Knockout Tour, battles
+    int lobbies_known;     // 0: the server does not say (its lobby has not reported)
     int report_kinds;      // SEATAPI_KIND_* bits: the kinds of report the server takes a `kind` for (0: an older server)
     char name[64];         // the server's own name
     // `privacy: {version, enforced}` (servers from 1.3.1; "" and 0 before): the policy's version, and whether seats,
