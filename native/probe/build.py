@@ -33,7 +33,7 @@ PRODUCT = dict(id="mkwmp", game="mkwrecompmp", name="MKWRecompMP", repo="Infinit
                # resolves, the plain address of 2026-12-06, and its anarqz.dev name (both still answer)
                retired_server="https://mkw.anarqz.dev,http://216.238.102.237:7000,https://mkwrecompmp.anarqz.dev",
                update_repo="mainandmeasure/mkw-friends", fork="friends",   # this fork's own builds and updates
-               release_key="release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw")
+               release_key="friends1:7Nekkq29tVjJP5YdF4SkRYeQ9LetEoBwSYQRUEFKw8U")
 INCLUDES = [MODCORE / "src", MODCORE / "src" / "online", MODCORE / "src" / "updater"]   # after a file's own folder
 CORE_FLAGS = [f"-I{i}" for i in INCLUDES] + product_defines(**PRODUCT)
 

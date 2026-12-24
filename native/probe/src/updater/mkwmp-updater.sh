@@ -35,7 +35,7 @@ set -u
 # The public release key(s), each as the body of a PEM "PUBLIC KEY" block: the 12 bytes that say Ed25519, then the
 # key's 32 (launcher/src/Mkwmp.Update/ReleaseSums.cs has the same key as release1:Zuvb-AuF9...). The private half
 # never leaves the release machine. No option, variable or file replaces this line.
-RELEASE_KEYS="MCowBQYDK2VwAyEAZuvb+AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw="
+RELEASE_KEYS="MCowBQYDK2VwAyEA7Nekkq29tVjJP5YdF4SkRYeQ9LetEoBwSYQRUEFKw8U="
 TEST_HOOKS=0
 
 RELEASES="https://github.com/mainandmeasure/mkw-friends/releases/download"

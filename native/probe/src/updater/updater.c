@@ -85,7 +85,7 @@
 // The public release keys ("kid:base64url"), as launcher/src/Mkwmp.Update/ReleaseSums.cs. The private half never
 // leaves the release machine. A test build adds the tests' own key; a shipped build has no way to add one.
 static const char *const kKeys[] = {
-    "release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw",
+    "friends1:7Nekkq29tVjJP5YdF4SkRYeQ9LetEoBwSYQRUEFKw8U",
 #ifdef UPDATER_TEST_KEY
     UPDATER_TEST_KEY,
 #endif
