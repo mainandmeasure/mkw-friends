@@ -119,6 +119,9 @@ void update_set_quit(void (*fn)(void));   // how the host is asked to quit (the 
 // the process and starts it. No window any more (Play, or the player closed it): nothing is started. 0 (as it begins):
 // the start screen stays, with the old version loaded until it is closed. Only for a host that is the start screen.
 void update_set_restart(int on);
+// Closes the start screen and opens it again now, for a change only its start reads. 1 asked; 0: no window of it yet,
+// or not a start screen (update_set_restart), or not on Windows.
+int update_reopen_start_screen(void);
 void update_set_spawn(int (*fn)(const char *exe, const char *args));   // NULL: a detached process
 void update_set_api(const char *base);        // NULL: <ENV>_UPDATE_API, else https://api.github.com
 void update_set_data_dir(const char *dir);    // NULL: <ENV>_DATA_DIR, else the user's data folder

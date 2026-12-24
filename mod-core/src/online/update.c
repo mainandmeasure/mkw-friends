@@ -581,6 +581,7 @@ static int restart_host(void) {
 #else
 static int restart_host(void) { return 0; }
 #endif
+int update_reopen_start_screen(void) { return restart_host(); }
 
 // A --live updater's end, on a thread of its own: its result, read every half second for up to ten minutes (a download
 // of the package; the updater writes it whatever happens, also when another one is at work). An updater that ends
