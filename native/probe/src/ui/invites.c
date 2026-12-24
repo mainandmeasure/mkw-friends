@@ -84,7 +84,11 @@ static void on_event(const AppEvent *e) {
 int mkwmp_invites_start(const char *dir) {
     static const AppbridgeHost kHost = {.event = on_event, .changed = ui_invalidate, .in_room = in_room, .busy = racing};
     char own[900];            // (a test copy of the game never reads or writes the player's own app: MKWMP_FRIENDS_DIR)
-    if (!dir && plat_getenv("MKWMP_FRIENDS_DIR", own, sizeof own) && own[0]) dir = own;
+    if (!dir && plat_getenv("MKWMP_FRIENDS_DIR", own, sizeof own) && own[0]) {
+        size_t n = strlen(own);   // (with the separator, as the app's own)
+        if (n + 1 < sizeof own && own[n - 1] != '/' && own[n - 1] != '\\') own[n] = '/', own[n + 1] = 0;
+        dir = own;
+    }
     return appbridge_start(dir, &kHost);
 }
 
