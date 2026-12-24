@@ -160,7 +160,7 @@ static void test_presence(void)
     opt.prox = 0;
     in.star = 1;
     tick(422);
-    CHECK(!out.has_kart && !out.jumped);
+    CHECK(out.has_kart && !out.jumped);   // the place goes out whatever this player wants to hear
     NEAR(out.semitones, 2.0f);
     NEAR(out.wobble, 0.8f);
 
@@ -649,7 +649,7 @@ static void test_effect_priority(void)
 
     opt.prox = 0;
     tick(503);
-    CHECK(!out.has_kart && out.radio == 2);
+    CHECK(out.has_kart && out.radio == 2);
     NEAR(out.semitones, 12.0f);
     NEAR(out.wobble, 0.8f);
 
@@ -996,9 +996,6 @@ static void test_random(void)
             ++cuts;
             check_silent(&out);
         }
-
-        if (!opt.prox)
-            CHECK(!out.has_kart);
 
         if (!opt.funny) {
             CHECK(out.semitones == 0.0f);

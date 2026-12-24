@@ -105,6 +105,7 @@ int kart_read(const struct kart_layout *L, uint64_t path_g, uint64_t ptable_g, u
         uint8_t tf = u8(&x, e + L->t_flags);
         if (x.ok && items) {
             s->tbl_ok = 1;
+            s->tbl_own = (uint32_t)s->player < count;
             s->mode = mode;
             s->t_local = tl;
             s->t_a = ta;

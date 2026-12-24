@@ -248,10 +248,12 @@ private:
     }
     void Block() {
         // transmit released (push-to-talk let go, muted, voice off) during a spurt: end it now, not at the bundle's end
+        const bool allowed = g_allowed.load();
         fx_.Step(FxWant(), prev_sent_);
-        g_radio_sending = g_allowed.load() && fx_.Now() != fx::Radio::Off;
+        g_radio_sending = allowed && fx_.Now() != fx::Radio::Off;
         // ... or the kart left the course, or the walkie-talkie's closing click is over and nobody speaks
-        if (prev_sent_ && (!g_allowed.load() || fx_.Blocked() || (fx_.RadioEnded() && !g_ptt.load() && since_voice_ > kHangoverSubs))) EndSpurt();
+        if (!allowed) std::fill(std::begin(pcm_), std::end(pcm_), 0.0f); // nothing said up to now leaves the PC, the last packet's rest included
+        if (prev_sent_ && (!allowed || fx_.Blocked() || (fx_.RadioEnded() && !g_ptt.load() && since_voice_ > kHangoverSubs))) EndSpurt();
         if (subs_ == 0) bundle_ = std::clamp(g_bundle.load(), 3, kMaxBundle) == 6 ? 6 : 3; // a packet's size is fixed at its start
         agc_.Process(sub_, kSub, prev_voice_, kVoiceThreshold);
         // §15: "My microphone volume". After the AGC, which would undo any gain before it (echo cancellation works on
@@ -268,9 +270,13 @@ private:
         else if (since_voice_ < 1000000) since_voice_++;
         if (since_voice_ <= kHangoverSubs) open_ = true;
         float *out = pcm_ + subs_ * kSub;
-        for (int i = 0; i < kSub; i++) out[i] = clean[i] / 32768.0f;
+        // muted: silence is what is kept, so nothing said now can go out in the first packet after it; the echo canceller
+        // and RNNoise give out what they took in a little earlier, hence 80 ms more
+        hush_ = allowed ? std::max(0, hush_ - 1) : 9;
+        for (int i = 0; i < kSub; i++) out[i] = hush_ ? 0.0f : clean[i] / 32768.0f;
         if (fx_.Forced() && !forced_) { // opened by the walkie-talkie: nothing from before it goes out
-            if (!prev_sent_ && !open_) std::fill(pcm_, out, 0.0f);
+            // (in the middle of a sentence too: what was said to those nearby is not for the whole room)
+            if (fx_.Now() != fx::Radio::Off || (!prev_sent_ && !open_)) std::fill(pcm_, out, 0.0f);
             forced_ = true;
         }
         fx_.Process(out, kSub);
@@ -355,6 +361,7 @@ private:
     fx::Chain fx_;
     bool forced_ = false; // the walkie-talkie was on in this bundle
     int bitrate_ = 6000;
+    int hush_ = 0; // blocks still kept silent
     uint16_t seq_ = 0;
     uint32_t frames_ = 0;
 };
@@ -368,6 +375,8 @@ struct Packet {
     int frames = 0;
     fx::Radio radio = fx::Radio::Off;
     bool placed = false; // it came with its kart's place
+    spatial::Pose talker, self; // ... then both places, and the audio clock as it arrived
+    double arrived = 0.0;
     std::vector<uint8_t> data;
 };
 
@@ -425,15 +434,29 @@ public:
             p.placed = note.has_kart;
             if (note.has_kart) {
                 const fx::Want me = FxWant();
-                SetPose(seat, PoseOf(true, note.jumped, note.position, note.velocity), PoseOf(me.has_kart, me.jumped, me.position, me.velocity));
+                p.talker = PoseOf(true, note.jumped, note.position, note.velocity);
+                p.self = PoseOf(me.has_kart, me.jumped, me.position, me.velocity);
+                p.arrived = static_cast<double>(mixed_.load()) / kRate;
             }
         }
-        radio_[seat] = p.radio != fx::Radio::Off;
         last_rx_[seat] = NowMs();
         std::lock_guard lock(inbox_mutex_);
         if (inbox_.size() < kMaxInbox) inbox_.push_back(std::move(p));
     }
     void SetSilenced(uint8_t seat, bool silenced) { if (seat < kSeats) silenced_[seat] = silenced; }
+    // Somebody else has this seat now, or it is another room's: nothing of the player before is played or shown.
+    void Forget(uint8_t seat) {
+        if (seat >= kSeats) return;
+        {
+            std::lock_guard lock(pose_mutex_);
+            std::erase_if(poses_, [seat](const PoseUpdate &u) { return u.seat == seat; });
+        }
+        std::lock_guard lock(inbox_mutex_);
+        std::erase_if(inbox_, [seat](const Packet &p) { return p.seat == seat; });
+        last_rx_[seat] = -kTalkingMs - 1;
+        radio_[seat] = false;
+        forget_[seat] = true;
+    }
     bool Talking(uint8_t seat) const {
         return seat < kSeats && !silenced_[seat].load() && NowMs() - last_rx_[seat].load() <= kTalkingMs;
     }
@@ -464,13 +487,36 @@ public:
 private:
     void DrainInbox() {
         std::vector<Packet> in;
-        { std::lock_guard lock(inbox_mutex_); in.swap(inbox_); }
+        {
+            std::lock_guard lock(inbox_mutex_);
+            in.swap(inbox_);
+            for (int i = 0; i < kSeats; i++) {
+                if (!forget_[i]) continue;
+                forget_[i] = false;
+                seats_[i].Clear();
+                seats_[i].radio = fx::Radio::Off;
+                seats_[i].placed = false;
+                seats_[i].target = 1;
+                seats_[i].stable = 0;
+                spatial_[i].Reset();
+                talkers_[i] = {};
+                levelers_[i] = {};
+                if (keyed_seat_ == i) keyed_seat_ = -1;
+            }
+        }
         for (auto &p : in) {
             Seat &s = seats_[p.seat];
             if (silenced_[p.seat].load()) continue;
             if (s.playing && TsDiff(p.ts + static_cast<uint32_t>(p.frames), s.next_ts) <= 0) continue; // all of it too late
             auto at = std::find_if(s.buffer.begin(), s.buffer.end(), [&](const Packet &q) { return TsDiff(q.ts, p.ts) >= 0; });
             if (at != s.buffer.end() && at->ts == p.ts) continue; // duplicate
+            if (at == s.buffer.end()) { // the newest: only its place and walkie-talkie are the talker's now
+                radio_[p.seat] = p.radio != fx::Radio::Off;
+                if (p.placed) {
+                    std::lock_guard lock(pose_mutex_);
+                    if (poses_.size() < kMaxInbox) poses_.push_back({p.seat, p.talker, p.self, p.arrived});
+                }
+            }
             s.buffer.insert(at, std::move(p));
             while (s.buffer.size() > kMaxBuffered) s.buffer.pop_front(); // keep latency bounded
         }
@@ -673,6 +719,7 @@ private:
     std::atomic<float> volume_{1.0f};
     std::mutex inbox_mutex_;
     std::vector<Packet> inbox_;
+    bool forget_[kSeats] = {}; // under inbox_mutex_
     float mix_[2 * kFrame] = {}; // stereo, interleaved
     int mix_pos_ = kFrame;
     // NR-7: per seat its decoded voice of this frame, its spatial processing (a 128 KB delay line each, made at Start)
@@ -1079,6 +1126,11 @@ void Receive(uint8_t seat, uint16_t seq, uint32_t ts, uint8_t flags, const uint8
 void SetSilenced(uint8_t seat, bool silenced) {
     std::shared_lock lock(g_life); // the voice thread; the exclusive side is only ever a pointer swap
     if (g_session) g_session->mixer->SetSilenced(seat, silenced);
+}
+
+void ForgetSeat(uint8_t seat) {
+    std::shared_lock lock(g_life);
+    if (g_session) g_session->mixer->Forget(seat);
 }
 
 void SetVolume(float voices) {

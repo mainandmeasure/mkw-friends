@@ -11,6 +11,7 @@
 #include "../online/friendsvc.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
+#include "../voiceoff.h"
 #include "../voicefx.h"
 #include "canvas.h"
 #include "page_camera_test.h"
@@ -158,7 +159,7 @@ static void job_read(void *arg) {
     f.funny = flag("voice_funny", 1);
     if (!online_core_setting_get("voice_distance", distance, sizeof distance)) distance[0] = 0;
     f.distance = voicefx_distance(distance);
-    s.voice = flag("voice", 1);
+    s.voice = flag("voice", 1) && !voice_player_is_off();
     s.camera = flag("camera", 0), s.view = flag("camera_view", 0), s.mirror = flag("camera_mirror", 0);
     s.consent = flag("consent18", 0);
     s.in_gain = gain_of("voice_in_gain"), s.out_gain = gain_of("voice_out_gain");
@@ -175,38 +176,48 @@ static void job_read(void *arg) {
     ui_invalidate();
 }
 
+static int save(int *failed, const char *key, const char *value) {
+    int ok = online_core_setting_set(key, value);
+    if (!ok) ++*failed;
+    return ok;
+}
+
 static void job_write(void *arg) {
-    (void)arg;
+    int failed = 0;
     for (;;) {
         VoiceUiSettings s;
         plat_lock(&g_lock);
         unsigned mask = g_dirty;
-        if (!mask) { g_write_job = 0; plat_unlock(&g_lock); return; }
+        if (!mask) { g_write_job = 0; plat_unlock(&g_lock); break; }
         g_dirty = 0;
         s = V;
         VoiceFxSettings f = F;
         plat_unlock(&g_lock);
         char num[16];
-        if (mask & W_PROX) online_core_setting_set("voice_prox", f.prox ? "1" : "0");
+        if (mask & W_PROX) save(&failed, "voice_prox", f.prox ? "1" : "0");
         if (mask & W_DISTANCE) {
             snprintf(num, sizeof num, "%d", f.distance);
-            online_core_setting_set("voice_distance", num);
+            save(&failed, "voice_distance", num);
         }
-        if (mask & W_RADIO_BTN) online_core_setting_set("voice_radio_btn", f.radio_btn ? "1" : "0");
-        if (mask & W_HIT_RADIO) online_core_setting_set("voice_hit_radio", f.hit_radio ? "1" : "0");
-        if (mask & W_FUNNY) online_core_setting_set("voice_funny", f.funny ? "1" : "0");
-        if (mask & W_VOICE) online_core_setting_set("voice", s.voice ? "1" : "0");
-        if (mask & W_INPUT) online_core_setting_set("voice_input", s.input[0] ? s.input : NULL);
-        if (mask & W_OUTPUT) online_core_setting_set("voice_output", s.output[0] ? s.output : NULL);
-        if (mask & W_IN_GAIN) snprintf(num, sizeof num, "%d", s.in_gain), online_core_setting_set("voice_in_gain", num);
-        if (mask & W_OUT_GAIN) snprintf(num, sizeof num, "%d", s.out_gain), online_core_setting_set("voice_out_gain", num);
+        if (mask & W_RADIO_BTN) save(&failed, "voice_radio_btn", f.radio_btn ? "1" : "0");
+        if (mask & W_HIT_RADIO) save(&failed, "voice_hit_radio", f.hit_radio ? "1" : "0");
+        if (mask & W_FUNNY) save(&failed, "voice_funny", f.funny ? "1" : "0");
+        if ((mask & W_VOICE) && save(&failed, "voice", s.voice ? "1" : "0") && !s.voice) voice_player_off_saved();
+        if (mask & W_INPUT) save(&failed, "voice_input", s.input[0] ? s.input : NULL);
+        if (mask & W_OUTPUT) save(&failed, "voice_output", s.output[0] ? s.output : NULL);
+        if (mask & W_IN_GAIN) snprintf(num, sizeof num, "%d", s.in_gain), save(&failed, "voice_in_gain", num);
+        if (mask & W_OUT_GAIN) snprintf(num, sizeof num, "%d", s.out_gain), save(&failed, "voice_out_gain", num);
         if (mask & W_CAMERA) {
-            online_core_setting_set("camera", s.camera ? "1" : "0");
-            online_core_setting_set("camera_view", s.view ? "1" : "0");
+            save(&failed, "camera", s.camera ? "1" : "0");
+            save(&failed, "camera_view", s.view ? "1" : "0");
         }
-        if (mask & W_MIRROR) online_core_setting_set("camera_mirror", s.mirror ? "1" : "0");
-        if (mask & W_CAM_DEVICE) online_core_setting_set("camera_device", s.camera_device[0] ? s.camera_device : NULL);
+        if (mask & W_MIRROR) save(&failed, "camera_mirror", s.mirror ? "1" : "0");
+        if (mask & W_CAM_DEVICE) save(&failed, "camera_device", s.camera_device[0] ? s.camera_device : NULL);
         if (mask & W_AUDIO) voicedev_test_apply();   // a test that runs takes the new device or level
+    }
+    if (failed) {   // not saved: the page shows what is, not what was tried
+        online_core_log("voice: %d setting(s) could not be saved", failed);
+        job_read(arg);
     }
 }
 
@@ -219,8 +230,7 @@ static void changed(unsigned mask) {
     plat_unlock(&g_lock);
     if (post && !online_core_post(job_write, NULL)) {
         plat_lock(&g_lock);
-        g_write_job = 0;
-        g_dirty = 0;
+        g_write_job = 0;   // g_dirty stays: written with the next change
         plat_unlock(&g_lock);
     }
 }
@@ -464,6 +474,7 @@ static void voice_toggle(const MkwUiBuilder *b, const char *id, int on) {
         plat_lock(&g_lock);
         V.voice = on;
         plat_unlock(&g_lock);
+        voice_player_off(!on);   // the microphone closes now, not when the file is written
         changed(W_VOICE);
         if (!on) voicedev_test_end();
     }

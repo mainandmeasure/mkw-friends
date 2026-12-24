@@ -11,6 +11,8 @@ static mkwmp_voice_fx_state last;
 
 size_t plat_mem_readable(const void *p) { (void)p; return 0; }
 int voice_fx_api(void) { return 1; }
+int plat_getenv(const char *name, char *buf, size_t cap) { (void)name; if (cap) buf[0] = 0; return 0; }
+void mkwmp_log(const char *fmt, ...) { (void)fmt; }
 int voice_active(void) { return room != 0; }
 uint64_t voice_fx_room(void) { return room; }
 void voice_fx_send(const mkwmp_voice_fx_state *state) { last = *state; sent++; }

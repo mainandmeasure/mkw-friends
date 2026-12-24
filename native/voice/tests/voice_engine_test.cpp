@@ -164,7 +164,29 @@ void Race() {
     audio::SetFx(quiet); // no kart of one's own (the menus): everybody is heard
     h = Play(away, 8);
     CHECK(h.left > 0.01 && std::fabs(h.left - h.right) < 1e-6);
+    // the seat goes to somebody else: what the player before still had waiting is not played, nor shown as theirs
     audio::SetVoiceMode(audio::VoiceMode::Open);
+    for (const Packet &p : called) audio::Receive(9, p.seq, p.ts, p.flags, p.data.data(), p.data.size());
+    audio::ForgetSeat(9);
+    CHECK(!audio::SeatOnRadio(9) && !audio::SeatTalking(9));
+    h = Play({}, 9);
+    CHECK(h.left < 1e-5 && h.right < 1e-5);
+    h = Play(called, 9); // ... and the new one is heard at once
+    CHECK(h.left > 0.01 && audio::SeatOnRadio(9));
+    // said while muted: not in the first packets after it
+    audio::SetTransmit(false, true);
+    for (int blocks : {61, 62, 63, 64, 65}) for (float level : {0.0f, 0.3f}) {
+        const std::vector<Packet> muted = speak(quiet, blocks, level);
+        CHECK(muted.size() <= 1 && (muted.empty() || (muted[0].flags & 1))); // at most the end of what went before
+        audio::SetTransmit(true, true);
+        const std::vector<Packet> first = speak(quiet, 6, 0.0f);
+        h = Play(first, 10);
+        std::printf("race: said while muted, %d blocks at %.1f: %zu packet(s), %.5f heard\n", blocks, level, first.size(), h.left);
+        CHECK(!first.empty() && h.left < 0.003);
+        audio::ForgetSeat(10);
+        audio::SetTransmit(false, true);
+        speak(quiet, 6, 0.0f);
+    }
     audio::testing::SetClockMs(-1);
     audio::Stop();
 }

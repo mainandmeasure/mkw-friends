@@ -27,6 +27,7 @@
 #include "../src/online/core.h"
 #include "../src/online/voicedev.h"
 #include "../src/plat.h"
+#include "../src/voiceoff.h"
 #include "../src/ui/page_voice.h"
 #include "../src/ui/ui.h"
 
@@ -183,6 +184,11 @@ static void wait_for(const char *id, const char *line) {
     }
     fprintf(stderr, "never came: %s\nin\n%s\n", line, g_text);
     assert(!"the page did not show it");
+}
+// Off is in the file: the switch need not hold it any longer.
+static void wait_player_saved(void) {
+    for (uint64_t until = plat_ms() + 20000; plat_ms() < until && voice_player_is_off(); plat_sleep_ms(2)) {}
+    assert(!voice_player_is_off());
 }
 static void wait_setting(const char *key, const char *value) {
     char v[1025];
@@ -438,11 +444,13 @@ int main(int argc, char **argv) {
     fake_ui_value_int("voice.on", 0);
     build("options/voice", 0);
     wait_setting("voice", "0");
+    wait_player_saved();
     build("options/voice", 0);
     assert(!has("voice.in ") && !has("voice.test") && !has("voice.prox") && has("row_toggle voice.on \"Use voice in private rooms\" off\n"));
     fake_ui_value_int("voice.on", 1);
     build("options/voice", 0);
     wait_setting("voice", "1");
+    assert(!voice_player_is_off());
 
     // -- the camera rows: the switch, "show my camera", the device, the consent warning, the test page
     fake_ui_value_int("camera.on", 1);
@@ -596,11 +604,13 @@ int main(int argc, char **argv) {
     fake_ui_value_int("room.voice", 1);
     build("online/voice", 0);
     wait_setting("voice", "1");
+    assert(!voice_player_is_off());
     build("online/voice", 0);
     assert(has("row_toggle voice.prox") && has("row_toggle voice.radio_btn"));
     fake_ui_value_int("room.voice", 0);
     build("online/voice", 0);
     wait_setting("voice", "0");
+    wait_player_saved();
     // no friend room (a matchmade race): no voice here
     fv.room_id = 0;
     build("online/voice", 0);
@@ -625,11 +635,13 @@ int main(int argc, char **argv) {
     fake_ui_value_int("room.voice", 0);
     build("online/voice", 0);
     wait_setting("voice", "0");
+    wait_player_saved();
     build("online/voice", 0);
     assert(!has("row_toggle voice.prox"));
     fake_ui_value_int("room.voice", 1);
     build("online/voice", 0);
     wait_setting("voice", "1");
+    assert(!voice_player_is_off());
     wait_for("online/voice", "row_toggle voice.hit_radio");
     assert(fake_ui_close() == 1);
 

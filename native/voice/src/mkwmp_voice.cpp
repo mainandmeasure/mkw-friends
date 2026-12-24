@@ -398,6 +398,15 @@ void NetLoop() {
                         } else {
                             g.relay = 0;
                         }
+                        {   // a seat with another player in it, or in another room (or back after a break): it starts empty
+                            uint64_t was[wire::kMaxSeats] = {}, is[wire::kMaxSeats] = {};
+                            for (const wire::Seat &seat : g.state.seats) if (seat.seat < wire::kMaxSeats) was[seat.seat] = seat.account;
+                            for (const wire::Seat &seat : st.seats) if (seat.seat < wire::kMaxSeats) is[seat.seat] = seat.account;
+                            const bool moved = st.room_id != g.state.room_id;
+                            for (uint8_t i = 0; i < wire::kMaxSeats; i++)
+                                if (moved || was[i] != is[i]) audio::ForgetSeat(i);
+                            if (moved) audio::SetFx({}); // this player's kart and walkie-talkie of the room before, too
+                        }
                         g.subscribed = room;
                         g.state = std::move(st);
                         last_rx_state = NowMs();

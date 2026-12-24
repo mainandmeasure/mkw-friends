@@ -203,7 +203,7 @@ void vfx_step(struct vfx_state *s,
     if (!have_kart)
         return;
 
-    if (opt->prox) {
+    {   // always: whether distance counts is each listener's own choice (voice_fx_hearing), not the talker's
         out->has_kart = 1;
         out->jumped = jumped;
 

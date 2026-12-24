@@ -7,12 +7,27 @@
 #include "../plat.h"
 #include "../seatapi.h"
 #include "../uuid5.h"
+#include "../voiceoff.h"
 #include "account.h"
 #include "core.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static atomic_int g_player_off;
+static atomic_uint g_player_serial;
+void voice_player_off(int off) {
+    atomic_store(&g_player_off, off != 0);
+    atomic_fetch_add(&g_player_serial, 1);
+}
+void voice_player_off_saved(void) {
+    atomic_store(&g_player_off, 0);
+    atomic_fetch_add(&g_player_serial, 1);
+}
+unsigned voice_player_serial(void) { return atomic_load(&g_player_serial); }
+int voice_player_is_off(void) { return atomic_load(&g_player_off); }
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static struct {

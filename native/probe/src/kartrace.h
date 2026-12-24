@@ -49,8 +49,8 @@ struct kart_snap {
     float p, best, scale;
     int8_t lap, maxlap;
     int16_t cp;
-    // player table entry (tbl_ok 0: not found)
-    int tbl_ok;
+    // player table entry (tbl_ok 0: not found; tbl_own 0: the player is beyond the table and this is entry 0's)
+    int tbl_ok, tbl_own;
     int32_t mode, t_local, t_a, t_b;
     uint8_t t_flags;
     // the kart (kart_ok 0: lookup failed); its object and its actor (guest addresses), for achook.c

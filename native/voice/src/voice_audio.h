@@ -47,6 +47,7 @@ void Receive(uint8_t seat, uint16_t seq, uint32_t ts, uint8_t flags, const uint8
 // A seat this player must not hear (muted by them, for the lobby, blocked, deafened, or gone): its buffer is dropped
 // and nothing more of it plays. The relay already enforces this; the engine is the second gate.
 void SetSilenced(uint8_t seat, bool silenced);
+void ForgetSeat(uint8_t seat); // another player has it, or another room: nothing of the one before is played
 void SetVolume(float voices); // 0..1, the mix's level
 
 // The player's levels (VOICE_CHAT.md §15), linear gains in 0..1 (voice_volume.h's VolumeGain of a 1..100 slider). They

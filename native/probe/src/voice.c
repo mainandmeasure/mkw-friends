@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 #include "voice.h"
 #include "voicefx.h"
+#include "voiceoff.h"
 
 #include "config.h"
 #include "friends.h"
@@ -259,6 +260,7 @@ static void voice_thread(void *unused) {
         plat_unlock_shared(&g_lock);
         const MkwmpConfig *cfg = mkwmp_config();
         voicefx_poll();
+        const unsigned player = voice_player_serial();   // before the settings are read
 
         // the launcher's settings (and its mute list)
         const char *body;
@@ -275,6 +277,7 @@ static void voice_thread(void *unused) {
         g_settings = s;
         push_mutes();
         plat_unlock(&g_lock);
+        if (voice_player_is_off()) s.enabled = 0;
         if (s.enabled != last_enabled) {
             mkwmp_log("voice: chat %s by the launcher's settings", s.enabled ? "on" : "off");
             last_enabled = s.enabled;
@@ -313,7 +316,7 @@ static void voice_thread(void *unused) {
             do {
                 voicefx_step();
                 plat_sleep_ms(10);
-            } while (plat_ms() < until);
+            } while (plat_ms() < until && voice_player_serial() == player);
         } else {
             if (voicefx_configured()) voicefx_deactivate();
             plat_sleep_ms(2000);

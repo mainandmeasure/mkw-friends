@@ -133,7 +133,7 @@ static int rescue100(const struct vx_reader *r, uint64_t root, int player) {
 }
 
 struct vx_local {
-    uint64_t component, sample_ms;
+    uint64_t component, sample_ms, checked_ms;
     int player;
 };
 
@@ -142,7 +142,9 @@ static int sample100(const struct vx_reader *r, uint64_t root,
                      uint64_t now, struct vfx_in *out) {
     if (!component || !root) return 0;
     if (local->component &&
-        (now < local->sample_ms || now - local->sample_ms >= VX_SEARCH_MS))
+        (now < local->sample_ms || now - local->sample_ms >= VX_SEARCH_MS ||
+         // however steadily it moves: the next race may give the same kart to somebody else
+         now < local->checked_ms || now - local->checked_ms >= VX_SEARCH_MS))
         local->component = 0;
     if (local->component && component != local->component) return 0;
 
@@ -152,7 +154,10 @@ static int sample100(const struct vx_reader *r, uint64_t root,
     if (!x.ok || player < 0 || player >= VX_PLAYERS) return 0;
     if (local->component && player != local->player)
         local->component = 0;
-    if (!local->component && local100(r, root) != player) return 0;
+    if (!local->component) {
+        if (local100(r, root) != player) return 0;
+        local->checked_ms = now;
+    }
 
     struct vfx_in in = {.hit_type = -1, .scale = 1.0f};
     uint64_t vm = ptr(&x, kart, 0x88);
@@ -226,12 +231,18 @@ static struct {
     int ready, have_sample;
 } g;
 
-static struct kart_rd g_rd = {.fn = plat_mem_readable};
+static struct kart_rd g_rd = {.fn = plat_mem_readable};         // under g_busy
+static struct kart_rd g_trace_rd = {.fn = plat_mem_readable};   // under trace_sample's own
+
+struct vx_guest {
+    struct kart_rd *rd;
+    uint64_t now;
+};
 
 static int guest_read(void *user, uint64_t addr, void *dst, size_t n) {
-    uint64_t now = *(const uint64_t *)user;
+    const struct vx_guest *g = user;
     const void *p = (const void *)(uintptr_t)addr;
-    if (addr < 0x10000 || !kart_rd_ok(&g_rd, p, n, now)) return 0;
+    if (addr < 0x10000 || !kart_rd_ok(g->rd, p, n, g->now)) return 0;
     memcpy(dst, p, n);
     return 1;
 }
@@ -247,7 +258,7 @@ static int sample_new(const struct game_addrs *a, const struct vx_reader *r,
     struct kart_snap s;
     if (!kart_read(&a->kl, a->kart_path_g, a->kart_ptable_g, a->kart_pos_g,
                    &g_rd, ctrl, 1, now, &s) ||
-        !s.kart_ok || !s.kart || !s.tbl_ok || s.t_local < 0 ||
+        !s.kart_ok || !s.kart || !s.tbl_ok || !s.tbl_own || s.t_local < 0 ||
         s.player < 0 || s.player >= VX_PLAYERS)
         return 0;
 
@@ -360,7 +371,8 @@ static void tick(const struct game_addrs *a, uint64_t pc, uint64_t x0) {
 
     if (a && x0 && (!g.sample_timer.set || now < g.sample_timer.at ||
                     now - g.sample_timer.at >= VX_STEP_MS)) {
-        struct vx_reader r = {guest_read, &now};
+        struct vx_guest guest = {&g_rd, now};
+        struct vx_reader r = {guest_read, &guest};
         struct vfx_in sample;
         int ok = 0;
         if (a->vx_update && pc == a->vx_update)
@@ -499,15 +511,19 @@ static void trace_sample(const struct game_addrs *a, uint64_t pc, uint64_t x0) {
     static struct vx_local local;
     static struct vfx_in last;
     static struct vx_timer said, every;
+    static atomic_flag busy = ATOMIC_FLAG_INIT;
+    if (pc != a->vx_update || atomic_flag_test_and_set_explicit(&busy, memory_order_acquire)) return;
     if (on < 0) {
         char v[4] = "";
         on = plat_getenv("MKWMP_TRACE_VOICE", v, sizeof v) && v[0] == '1';
     }
-    if (!on || pc != a->vx_update) return;
-    static atomic_flag busy = ATOMIC_FLAG_INIT;
-    if (atomic_flag_test_and_set_explicit(&busy, memory_order_acquire)) return;
+    if (!on) {
+        atomic_flag_clear_explicit(&busy, memory_order_release);
+        return;
+    }
     uint64_t now = plat_ms();
-    struct vx_reader r = {guest_read, &now};
+    struct vx_guest guest = {&g_trace_rd, now};
+    struct vx_reader r = {guest_read, &guest};
     struct vfx_in in;
     static unsigned calls;
     calls++;
