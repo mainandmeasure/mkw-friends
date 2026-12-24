@@ -399,8 +399,27 @@ done:
     atomic_flag_clear_explicit(&g_busy, memory_order_release);
 }
 
+#ifdef MKWMP_DEV_PAD
+// Never in a package (build_plugin.py does not define it): a test build's pad, "<buttons hex> <lx> <ly>" in the file
+// MKWMP_DEV_PAD names, for two hidden copies of the game online on one PC.
+#include <stdio.h>
+#include <stdlib.h>
+static void dev_pad(MkwPad *pad) {
+    const char *path = getenv("MKWMP_DEV_PAD");
+    FILE *f = path ? fopen(path, "r") : NULL;
+    unsigned long long b;
+    int x, y;
+    if (!f) return;
+    if (fscanf(f, "%llx %d %d", &b, &x, &y) == 3) pad->buttons |= b, pad->lx = x, pad->ly = y;
+    fclose(f);
+}
+#endif
+
 static void filter(MkwPad *pad, void *user) {
     (void)user;
+#ifdef MKWMP_DEV_PAD
+    if (pad && pad->player == 0) dev_pad(pad);
+#endif
     if (!pad || pad->player != 0 || !atomic_load(&g_configured)) return;
     if (!atomic_flag_test_and_set_explicit(&g_pad_busy, memory_order_acquire)) {
         uint64_t now = plat_ms();
