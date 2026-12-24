@@ -109,7 +109,7 @@ static int releases_signed(void) {
     return 0;
 }
 
-#define RELEASES "https://github.com/" NPLN_PRODUCT_REPO "/releases/download"
+#define RELEASES "https://github.com/" NPLN_UPDATE_REPO "/releases/download"
 #define WORK_DIR "." NPLN_PRODUCT_ID "-update"
 enum { PATH_CAP = 1024, MAX_DOWNLOAD_MB = 2048 };
 enum { EXIT_OK, EXIT_USAGE, EXIT_VERIFY, EXIT_RUNNING, EXIT_ROLLED_BACK, EXIT_INCOMPLETE, EXIT_OTHER };
@@ -171,7 +171,7 @@ static void upd_rt_source_from_env(void) {
         upd_rt_api_refused = 1;
         return;
     }
-    snprintf(C.source, PATH_CAP, "%.*s/repos/" NPLN_PRODUCT_REPO "/releases/download/%s", (int)n, api, C.tag);
+    snprintf(C.source, PATH_CAP, "%.*s/repos/" NPLN_UPDATE_REPO "/releases/download/%s", (int)n, api, C.tag);
 }
 
 // ---- the system

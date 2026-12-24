@@ -18,10 +18,12 @@ enum { UPD_SEMVER_TEXT = 48 };   // a version's text with the NUL: longer ones a
 typedef struct {
     uint32_t major, minor, patch;
     char pre[UPD_SEMVER_TEXT];    // "rc.1"; "" for a release
+    uint32_t fork;                // the N of this fork's build X.Y.Z+<fork>.N (NPLN_FORK, product.h); 0: no such build
 } UpdSemVer;
 
 // 1 when text is MAJOR.MINOR.PATCH[-pre][+build] by the semver rules (no leading zeros, identifiers of
-// [0-9A-Za-z-]; numbers of at most 9 digits). The build part is checked and dropped.
+// [0-9A-Za-z-]; numbers of at most 9 digits). The build part is checked and dropped, but for
+// this fork's own number: X.Y.Z < X.Y.Z+<fork>.1 < X.Y.Z+<fork>.2.
 int upd_semver_parse(const char *text, UpdSemVer *out);
 int upd_semver_cmp(const UpdSemVer *a, const UpdSemVer *b);   // < 0, 0, > 0
 // Exactly X.Y.Z-rc.N: the only pre-release the alpha channel takes.

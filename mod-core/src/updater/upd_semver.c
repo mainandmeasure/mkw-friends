@@ -6,6 +6,7 @@
 // Adapted from MKWMP 7d3682a (native/probe/src/updater/upd_semver.c).
 // See upd_semver.h.
 #include "upd_semver.h"
+#include "../product.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -49,6 +50,8 @@ int upd_semver_parse(const char *text, UpdSemVer *out) {
     const char *plus = memchr(text, '+', n);
     if (plus) {
         if (!identifiers_ok(plus + 1, n - (size_t)(plus + 1 - text), 0)) return 0;
+        const size_t own = sizeof NPLN_FORK - 1;
+        if (own && !strncmp(plus + 1, NPLN_FORK ".", own + 1)) number(plus + 2 + own, strlen(plus + 2 + own), &v.fork);
         n = (size_t)(plus - text);
     }
     const char *dash = memchr(text, '-', n);
@@ -77,7 +80,8 @@ int upd_semver_cmp(const UpdSemVer *a, const UpdSemVer *b) {
     if (!c) c = cmp_u(a->minor, b->minor);
     if (!c) c = cmp_u(a->patch, b->patch);
     if (c) return c;
-    if (!a->pre[0] || !b->pre[0]) return a->pre[0] ? -1 : b->pre[0] ? 1 : 0;
+    if (!a->pre[0] && !b->pre[0]) return cmp_u(a->fork, b->fork);
+    if (!a->pre[0] || !b->pre[0]) return a->pre[0] ? -1 : 1;
     const char *p = a->pre, *q = b->pre;
     for (;;) {
         size_t pn = strcspn(p, "."), qn = strcspn(q, ".");
@@ -92,7 +96,7 @@ int upd_semver_cmp(const UpdSemVer *a, const UpdSemVer *b) {
         }
         if (c) return c < 0 ? -1 : 1;
         p += pn, q += qn;
-        if (!*p || !*q) return *p ? 1 : *q ? -1 : 0;   // the one with more identifiers is the newer
+        if (!*p || !*q) return *p ? 1 : *q ? -1 : cmp_u(a->fork, b->fork);   // the one with more identifiers is the newer
         p++, q++;
     }
 }
@@ -110,6 +114,15 @@ int upd_tag_version(const char *tag, UpdSemVer *out, char text[UPD_SEMVER_TEXT])
     UpdSemVer v;
     const char *version;
     if (!tag) return 0;
+    if (sizeof NPLN_FORK > 1 && !strncmp(tag, NPLN_FORK "-v", sizeof NPLN_FORK + 1)) {   // x-v1.2.3.4 is 1.2.3+x.4
+        const char *dot = strrchr(tag, '.');
+        char whole[UPD_SEMVER_TEXT];
+        int len = snprintf(whole, sizeof whole, "%.*s+" NPLN_FORK ".%s", (int)(dot ? dot - tag - (int)sizeof NPLN_FORK - 1 : 0), tag + sizeof NPLN_FORK + 1, dot ? dot + 1 : "");
+        if (len <= 0 || len >= (int)sizeof whole || !upd_semver_parse(whole, &v) || !v.fork || v.pre[0]) return 0;
+        if (out) *out = v;
+        if (text) snprintf(text, UPD_SEMVER_TEXT, "%s", whole);
+        return 1;
+    }
     if (!strncmp(tag, "alpha-v", 7)) {
         version = tag + 7;
         if (!upd_semver_parse(version, &v) || !upd_semver_is_rc(&v)) return 0;

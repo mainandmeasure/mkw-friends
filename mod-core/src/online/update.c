@@ -30,7 +30,7 @@ const char *npln_tr(const char *key, const char *en) __attribute__((format_arg(2
 #endif
 
 #define DEFAULT_API "https://api.github.com"
-#define REPO NPLN_PRODUCT_REPO
+#define REPO NPLN_UPDATE_REPO
 #ifdef _WIN32
 #define UPDATER_FILE NPLN_PRODUCT_ID "-updater.exe"
 #define SEP "\\"
@@ -133,7 +133,11 @@ static int updater_present(void) {
 
 // A build of somebody's fork says so in its build metadata ("2.0.21+friends.1": that release with changes). The
 // project's own releases are no updates of it: installing one would take the changes away. A server's minimum still counts.
-static int upd_is_fork(const char *version) { return version && strchr(version, '+') != NULL; }
+// This fork's own builds (NPLN_FORK, product.h) are compared with each other; any other one with nothing.
+static int upd_is_fork(const char *version) {
+    UpdSemVer v;
+    return version && strchr(version, '+') != NULL && !(upd_semver_parse(version, &v) && v.fork);
+}
 
 // The kept answer into S when it is this version's and this channel's. 1 when it was. g_lock held.
 static int cache_read(void) {
@@ -197,7 +201,8 @@ static int newest(const char *body, const UpdSemVer *current, int alpha, Found *
         if (!nxj_is_object(e)) return 0;
         if (!nxj_str(nxj_get(e, "tag_name"), tag, sizeof tag) || !tag_ok(tag) || !upd_tag_version(tag, &v, text)) continue;
         nxj_bool(nxj_get(e, "draft"), &draft), nxj_bool(nxj_get(e, "prerelease"), &prerelease);
-        int stable = !prerelease && tag[0] == 'v' && !v.pre[0];
+        if (!v.fork != !current->fork) continue;   // a fork's build takes the fork's builds, a release the releases
+        int stable = !prerelease && (tag[0] == 'v' || v.fork) && !v.pre[0];
         if (draft || !(stable || (alpha && upd_semver_is_rc(&v)))) continue;
         if (upd_semver_cmp(&v, current) <= 0 || (found->tag[0] && upd_semver_cmp(&v, &found->version) <= 0)) continue;
         found->version = v;
@@ -328,7 +333,10 @@ static int watch_round(void) {
 // Share the core's worker. Its tick stops when the host closes the UI or unloads the mod.
 static uint32_t g_every_ms;
 static uint64_t g_due;
+static int g_in_game;     // update_start: the game, not the start screen
+static void install_alone(void);
 static void watch_updates(void) {
+    install_alone();
     uint64_t now = plat_ms();
     plat_lock(&g_lock);
     int due = g_every_ms && now >= g_due;
@@ -383,6 +391,7 @@ void update_start(const char *version, const char *mod_dir, int where) {
     snprintf(S.min_version, sizeof S.min_version, "%s", min_version);
     snprintf(S.min_server, sizeof S.min_server, "%s", min_server);
     g_queued = 0;
+    g_in_game = where == ONLINE_HOST_GAME;
     snprintf(g_mod_dir, sizeof g_mod_dir, "%s", mod_dir ? mod_dir : "");
     snprintf(S.current, sizeof S.current, "%s", version ? version : "");
     S.alpha = !strcmp(channel, "alpha");
@@ -576,6 +585,8 @@ static int restart_host(void) { return 0; }
 // A --live updater's end, on a thread of its own: its result, read every half second for up to ten minutes (a download
 // of the package; the updater writes it whatever happens, also when another one is at work). An updater that ends
 // without one is told at once, with what its end says, not after the ten minutes.
+static int32_t g_alone;   // the update that runs was not asked for (update_auto): the start screen stays open
+
 static void watch_live(void *arg) {
     (void)arg;
     char code[16], value[400], latest[48], error[UPDATE_ERROR] = "";
@@ -591,7 +602,7 @@ static void watch_live(void *arg) {
             done = 1;
             if (!strcmp(code, "0")) {
                 // closing: the page keeps "Updating" until the process ends; one that stays says "installed" after all
-                if (restart_host()) plat_sleep_ms(10000);
+                if (!plat_load(&g_alone) && restart_host()) plat_sleep_ms(10000);
                 plat_lock(&g_lock);
                 S.state = UPDATE_INSTALLED, S.error[0] = 0;
                 plat_unlock(&g_lock);
@@ -622,7 +633,7 @@ static void watch_live(void *arg) {
     changed();
 }
 
-int update_install(void) {
+static int install(int alone) {
     char exe[800], args[400], keep[8] = "", latest[48], tag[64], result[800];
     plat_lock(&g_lock);
     int can = S.state == UPDATE_AVAILABLE && S.can_install && tag_ok(S.tag) && upd_semver_parse(S.latest, NULL);
@@ -650,15 +661,18 @@ int update_install(void) {
     // renamed away there, so the swap does not wait for the game. An updater that waited for the game to close had to
     // outlive it, and where Steam started the game it was ended with it, without a word to the player.
 #ifdef _WIN32
-    const int live = !g_quit;
+    const int later = alone && g_in_game, live = alone ? !later : !g_quit;
 #else
-    const int live = 1;
+    const int live = 1, later = 0;
 #endif
     if (live && plat_cas(&g_watching, 1, 0) != 0) return 0;   // one at a time
+    plat_store(&g_alone, alone);
     if (live && result_path(result, sizeof result)) plat_remove(result);   // the last one's outcome is not this one's
     if (live && fallback_path(result, sizeof result)) plat_remove(result);
     if (live)
         snprintf(args, sizeof args, "--version %s --tag %s --live --quiet%s", latest, tag, !strcmp(keep, "1") ? " --keep-runtime" : "");
+    else if (later)   // the game plays on: it is installed when this process ends, by itself, whenever that is
+        snprintf(args, sizeof args, "--version %s --tag %s --wait-pid %lu --wait-seconds 604800 --after --quiet", latest, tag, plat_process_id());
     else
         snprintf(args, sizeof args, "--version %s --tag %s --wait-pid %lu --restart%s", latest, tag, plat_process_id(),
                  !strcmp(keep, "1") ? " --keep-runtime" : "");
@@ -674,7 +688,7 @@ int update_install(void) {
     }
     online_core_log("update: %s %s: %s", UPDATER_FILE, args, started ? "started" : "did not start");
     plat_lock(&g_lock);
-    if (started) S.state = UPDATE_STARTED, S.error[0] = 0, S.live = live;
+    if (started) S.state = UPDATE_STARTED, S.error[0] = 0, S.live = live, S.later = later;
     else snprintf(S.error, sizeof S.error, "%s", TR("update.updater_failed", "The updater could not be started. Install " NPLN_PRODUCT_NAME " again to repair it."));
     plat_unlock(&g_lock);
     changed();
@@ -685,9 +699,39 @@ int update_install(void) {
         plat_store(&g_watching, 0);
         if (started) online_core_log("update: the updater's end cannot be watched: the next start shows the version");
     }
-    void (*quit)(void) = live ? NULL : g_quit;   // a --live updater's outcome is shown here: the game stays
+    void (*quit)(void) = live || later ? NULL : g_quit;   // a --live updater's outcome is shown here: the game stays
     if (started && quit) quit();
     return started;
+}
+
+int update_install(void) { return install(0); }
+
+// ---- by itself
+int update_auto(void) {
+    char off[8] = "";
+    online_core_setting_get("update_auto", off, sizeof off);
+    return strcmp(off, "0") != 0;
+}
+
+void update_set_auto(int on) {
+    online_core_setting_set("update_auto", on ? "1" : "0");
+    changed();
+}
+
+static int (*g_busy)(void);
+void update_set_busy(int (*busy)(void)) { g_busy = busy; }
+
+static void install_alone(void) {
+    static char tried[48];   // (the core's one worker; one try for each version and run: after it the page has the button)
+    plat_lock_shared(&g_lock);
+    int can = g_every_ms && S.state == UPDATE_AVAILABLE && S.can_install && !S.checking && strcmp(tried, S.latest);
+    char latest[48];
+    snprintf(latest, sizeof latest, "%s", S.latest);
+    plat_unlock_shared(&g_lock);
+    if (!can || !g_mod_dir[0] || !update_auto() || (g_busy && g_busy())) return;
+    snprintf(tried, sizeof tried, "%s", latest);
+    online_core_log("update: %s installs itself%s", latest, g_in_game ? " when the game is closed" : "");
+    install(1);
 }
 
 // ---- D6

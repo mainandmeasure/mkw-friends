@@ -27,6 +27,15 @@
 #ifndef NPLN_PRODUCT_REPO
 #define NPLN_PRODUCT_REPO "example/npln"
 #endif
+// The repository its updates come from: the product's own, unless a fork of it publishes its own builds.
+#ifndef NPLN_UPDATE_REPO
+#define NPLN_UPDATE_REPO NPLN_PRODUCT_REPO
+#endif
+// A fork's name, "" for the product itself. The fork "x" numbers its builds of a release X.Y.Z+x.N, tags them x-vX.Y.Z.N,
+// and takes updates from those tags only (NPLN_UPDATE_REPO).
+#ifndef NPLN_FORK
+#define NPLN_FORK ""
+#endif
 // Prefix of its environment variables, without the underscore: <ENV>_UPDATE_API, <ENV>_DATA_DIR, <ENV>_REPORT_DIR...
 #ifndef NPLN_PRODUCT_ENV
 #define NPLN_PRODUCT_ENV "NPLN"

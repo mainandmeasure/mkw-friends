@@ -61,6 +61,7 @@ typedef struct UpdateView {
     char notes[UPDATE_NOTES];   // the release's own notes (its first section), cut
     int has_package;            // the release carries the mod's package and its list (signed, for a product with a release key)
     int can_install;            // ... and the updater is in the mod's folder
+    int later;                  // STARTED: by itself, when the game is closed (update_auto)
     int live;                   // STARTED, INSTALLED: installed while the start screen runs (no restart)
     char error[UPDATE_ERROR];   // FAILED, or why the updater did not start or ended without installing, and the way by hand
     int64_t checked_at;         // seconds since 1970 of the last answer; 0: never
@@ -81,6 +82,12 @@ int update_check(void);
 void update_set_alpha(int alpha);
 // Starts the updater for `latest` and asks the host to quit. 1 when the updater started; 0 with `error` otherwise.
 int update_install(void);
+// Updates that install themselves (the setting update_auto, on unless the player turns it off): while update_watch runs,
+// a newer version is loaded and checked at once and installed without a word asked: in the start screen right away (it
+// stays open, the next Play runs it), in the game when the game is closed. busy: 1 while nothing may be loaded (a race).
+int update_auto(void);
+void update_set_auto(int on);
+void update_set_busy(int (*busy)(void));
 // Called (any thread) after the state changed: the page builds again, the home card comes or goes.
 void update_on_change(void (*fn)(void));
 // The game's one check: the player opened Online Play (npln.c's "online requested"; backend_plugin.c wires it in native
