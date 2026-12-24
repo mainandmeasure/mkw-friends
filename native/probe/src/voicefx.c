@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 #include "voicefx.h"
 #include "voicefx_rules.h"
+#include "log.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -472,8 +473,43 @@ int voicefx_targets(const struct game_addrs *a, uint64_t out[2]) {
     return 2;
 }
 
+// MKWMP_TRACE_VOICE=1 (with MKWMP_TRACE_KART=1 offline): what is read from the game, twice a second and at every
+// change. Diagnostics only; needs no room.
+static void trace_sample(const struct game_addrs *a, uint64_t pc, uint64_t x0) {
+    static int on = -1;
+    static struct vx_local local;
+    static struct vfx_in last;
+    static struct vx_timer said, every;
+    if (on < 0) {
+        char v[4] = "";
+        on = plat_getenv("MKWMP_TRACE_VOICE", v, sizeof v) && v[0] == '1';
+    }
+    if (!on || pc != a->vx_update) return;
+    static atomic_flag busy = ATOMIC_FLAG_INIT;
+    if (atomic_flag_test_and_set_explicit(&busy, memory_order_acquire)) return;
+    uint64_t now = plat_ms();
+    struct vx_reader r = {guest_read, &now};
+    struct vfx_in in;
+    static unsigned calls;
+    calls++;
+    if (sample100(&r, a->vx_root, &local, x0, now, &in)) {
+        if (in.hit_type != last.hit_type || in.stumbling != last.stumbling || in.bullet != last.bullet ||
+            in.gliding != last.gliding || in.rescued != last.rescued || in.scale != last.scale ||
+            due(&said, now, 500))
+            mkwmp_log("voicefx: player %d pos %.0f %.0f %.0f vel %.0f %.0f %.0f scale %.2f hit %d stumble %d bullet %d "
+                      "glide %d rescued %d (%u updates)", local.player, in.pos[0], in.pos[1], in.pos[2], in.vel[0],
+                      in.vel[1], in.vel[2], in.scale, in.hit_type, in.stumbling, in.bullet, in.gliding, in.rescued, calls);
+        last = in;
+    } else if (!local.component && due(&every, now, 2000)) {
+        mkwmp_log("voicefx: no local kart yet: component %llx local player %d (%u updates)", (unsigned long long)x0,
+                  local100(&r, a->vx_root), calls);
+    }
+    atomic_flag_clear_explicit(&busy, memory_order_release);
+}
+
 void voicefx_kart(const struct game_addrs *a, uint64_t pc, uint64_t x0) {
     if (!a || !pc) return;
+    trace_sample(a, pc, x0);
     if (pc == a->vx_update || pc == a->kart_dispatch || pc == a->kart_racing)
         tick(a, pc, x0);
 }
