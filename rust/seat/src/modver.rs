@@ -244,6 +244,14 @@ mod tests {
         Version::parse(s).unwrap()
     }
 
+    /// A fork's build of a release ("+name") counts as that release: at its minimum it is seated, above it not.
+    #[test]
+    fn a_forks_build_counts_as_its_release() {
+        assert!(ModGate::new(Some("2.0.21")).unwrap().check(Some("2.0.21+friends.1")).is_ok());
+        assert!(ModGate::new(Some("2.0.22")).unwrap().check(Some("2.0.21+friends.1")).is_err());
+        assert!(ModGate::new(Some("2.0.21")).unwrap().check(Some("dev")).is_err());
+    }
+
     #[test]
     fn versions_order_as_semver() {
         assert!(v("2.0.9") > v("2.0.8"));
