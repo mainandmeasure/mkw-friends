@@ -8,9 +8,11 @@
 #include "../online/core.h"
 #include "../online/friendsvc.h"
 #include "../online/lobby.h"
+#include "../online/datadir.h"
 #include "../plat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const struct {
@@ -81,8 +83,87 @@ static void on_event(const AppEvent *e) {
     ui_toast_page(MKW_UI_TONE_INFO, e->opened ? NULL : id, title, text, "friends", e->opened ? 0 : 12);
 }
 
+// ---- a friend in the Friends app is a friend here, without a name to type: both games ask, and the one that is asked says
+// yes. Only for a confirmed friend of the app whose own PC told their gamertag on this very server, and once each: a
+// friend the player removed, or a request they took back, is never made again. befriended.txt remembers: one line each,
+// "asked|<server>|<gamertag>" or "friends|...".
+enum { DONE_CAP = 32768, AGAIN_MS = 600000 };
+static char g_done[DONE_CAP];
+static size_t g_done_n;
+static int g_done_read;
+
+static int done_has(const char *line) {
+    size_t n = strlen(line);
+    for (const char *p = g_done; (p = strstr(p, line)) != NULL; p += n)
+        if ((p == g_done || p[-1] == '\n') && p[n] == '\n') return 1;
+    return 0;
+}
+
+static void done_add(const char *line) {
+    char path[1200];
+    size_t n = strlen(line);
+    if (done_has(line) || g_done_n + n + 2 > DONE_CAP) return;
+    memcpy(g_done + g_done_n, line, n);
+    g_done_n += n;
+    g_done[g_done_n++] = '\n', g_done[g_done_n] = 0;
+    if (mkwmp_data_path(path, sizeof path, "befriended.txt")) plat_write_private(path, g_done, g_done_n);
+}
+
+static int named(const SeatApiFriend *f, int n, const char *tag) {
+    for (int i = 0; i < n; i++)
+        if (lobby_ci_equal(f[i].name, tag)) return 1;
+    return 0;
+}
+
+static void befriend(const AppTag *t, int n) {            // the bridge's thread
+    static FriendsvcView v;
+    static char mine[SEATAPI_NAME_MAX + 1], path[1200];
+    static uint64_t wait;
+    if (!g_done_read) {
+        g_done_read = 1;
+        long k = mkwmp_data_path(path, sizeof path, "befriended.txt") ? plat_read_file(path, g_done, DONE_CAP - 1) : 0;
+        g_done_n = k > 0 ? (size_t)k : 0;
+        g_done[g_done_n] = 0;
+        if (g_done_n && g_done[g_done_n - 1] != '\n' && g_done_n + 1 < DONE_CAP) g_done[g_done_n++] = '\n', g_done[g_done_n] = 0;
+    }
+    friendsvc_view(&v);
+    if (!v.loaded || v.busy) return;
+    if (mine[0]) {                                         // how the last one ended: a failure is not the player's to read
+        if (friends_note_failed(v.note)) {
+            if (lobby_ci_equal(v.note_name, mine)) friendsvc_note_clear();
+            wait = plat_ms() + AGAIN_MS;
+        }
+        mine[0] = 0;
+    }
+    OnlineSnapshot s;
+    char host[200] = "", low[SEATAPI_NAME_MAX + 1], asked[400], friends[400];
+    online_core_snapshot(&s);
+    if (s.server[0]) account_server_host(s.server, host, sizeof host);
+    if (!host[0] || !s.consent || !lobby_ci_equal(s.name, v.name)) return;
+    for (int i = 0; i < n; i++) {
+        if (!seatapi_name_ok(t[i].tag) || !lobby_ci_equal(t[i].server, host) || lobby_ci_equal(t[i].tag, v.name)) continue;
+        size_t k = 0;
+        for (; t[i].tag[k] && k + 1 < sizeof low; k++) low[k] = t[i].tag[k] >= 'A' && t[i].tag[k] <= 'Z' ? (char)(t[i].tag[k] + 32) : t[i].tag[k];
+        low[k] = 0;
+        // (of this account: another one of the player's starts anew)
+        snprintf(asked, sizeof asked, "asked|%s|%s|%s", host, v.name, low);
+        snprintf(friends, sizeof friends, "friends|%s|%s|%s", host, v.name, low);
+        if (named(v.list.friends, v.list.nfriends, low)) {
+            done_add(friends);
+            continue;
+        }
+        if (named(v.list.outgoing, v.list.noutgoing, low)) done_add(asked);
+        if (done_has(friends) || plat_ms() < wait) continue;
+        int action = named(v.list.incoming, v.list.nincoming, low) ? FRIENDS_ACCEPT
+                   : done_has(asked) || named(v.list.outgoing, v.list.noutgoing, low) ? 0 : FRIENDS_ADD;
+        if (!action || !friendsvc_act(action, t[i].tag)) continue;
+        snprintf(mine, sizeof mine, "%s", t[i].tag);
+        return;                                            // one at a time
+    }
+}
+
 int mkwmp_invites_start(const char *dir) {
-    static const AppbridgeHost kHost = {.event = on_event, .changed = ui_invalidate, .in_room = in_room, .busy = racing};
+    static const AppbridgeHost kHost = {.event = on_event, .changed = ui_invalidate, .in_room = in_room, .busy = racing, .tags = befriend};
     char own[900];            // (a test copy of the game never reads or writes the player's own app: MKWMP_FRIENDS_DIR)
     if (!dir && plat_getenv("MKWMP_FRIENDS_DIR", own, sizeof own) && own[0]) {
         size_t n = strlen(own);   // (with the separator, as the app's own)

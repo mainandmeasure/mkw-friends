@@ -273,6 +273,8 @@
  "voice.no_mic_peer": "Mikrofon yok",
  "voice.no_room": "Burada ses yok",
  "voice.no_room_text": "Ses ve kamera yalnızca özel bir arkadaş odasında vardır (Çevrimiçi, Arkadaşlar). Eşleştirmeli yarışta veya savaşta yoktur.",
+ "voice.race": "Arkadaşlarla ses",
+ "voice.race_text": "OpenSmash Friends'ten bir arkadaşın yarışındaysa ses kendiliğinden başlar. Seni yalnızca arkadaşların duyar.",
  "voice.nobody": "Odada henüz başka kimse yok.",
  "voice.not_connected": "%s (bağlı değil)",
  "voice.old_lib": "Bu ses kitaplığında test yok: modu güncelle.",

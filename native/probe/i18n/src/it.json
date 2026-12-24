@@ -272,6 +272,8 @@
  "voice.no_mic_peer": "Nessun microfono",
  "voice.no_room": "Qui non c'è la voce",
  "voice.no_room_text": "La voce e la videocamera esistono solo in una stanza privata tra amici (Online, Amici). Nelle gare e nelle battaglie con matchmaking non ci sono.",
+ "voice.race": "Voce con gli amici",
+ "voice.race_text": "Se un amico di OpenSmash Friends è nella tua gara, la voce parte da sola. Ti sentono solo gli amici.",
  "voice.nobody": "Nella stanza non c'è ancora nessun altro.",
  "voice.not_connected": "%s (non collegato)",
  "voice.old_lib": "Questa libreria della voce non ha le prove: aggiorna la mod.",

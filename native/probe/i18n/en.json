@@ -568,6 +568,8 @@
  "voice.player": "Player",
  "voice.prox": "Proximity voice",
  "voice.prox_desc": "Hear friends by distance and direction during a race. Turn this off to hear them everywhere.",
+ "voice.race": "Voice with friends",
+ "voice.race_text": "With a friend from OpenSmash Friends in your race, voice starts by itself. Only friends hear you.",
  "voice.radio_btn": "Hold L3 to talk to the room",
  "voice.radio_btn_desc": "Hold the left stick button to speak to the whole room, regardless of distance.",
  "voice.reading": "Reading...",

@@ -273,6 +273,8 @@
  "voice.no_mic_peer": "沒有麥克風",
  "voice.no_room": "這裡沒有語音",
  "voice.no_room_text": "語音和攝影機只在私人好友房間中提供（線上、好友）。配對的比賽或對戰中沒有。",
+ "voice.race": "好友語音",
+ "voice.race_text": "OpenSmash Friends 的好友與你同場比賽時，語音會自動開始。只有好友能聽到你。",
  "voice.nobody": "房間裡還沒有其他人。",
  "voice.not_connected": "%s（未連接）",
  "voice.old_lib": "這個語音程式庫不支援測試：請更新模組。",

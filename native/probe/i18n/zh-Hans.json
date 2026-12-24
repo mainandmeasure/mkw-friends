@@ -568,6 +568,8 @@
  "voice.player": "玩家",
  "voice.prox": "近距离语音",
  "voice.prox_desc": "比赛中可根据距离和方向听到好友的声音。关闭后，无论好友在哪里都能听到他们的声音。",
+ "voice.race": "好友语音",
+ "voice.race_text": "OpenSmash Friends 的好友与你同场比赛时，语音会自动开始。只有好友能听到你。",
  "voice.radio_btn": "按住 L3 与全房间通话",
  "voice.radio_btn_desc": "按住左摇杆按钮，无论距离多远都能与全房间通话。",
  "voice.reading": "正在读取…",

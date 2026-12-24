@@ -568,6 +568,8 @@
  "voice.player": "Gracz",
  "voice.prox": "Głos zbliżeniowy",
  "voice.prox_desc": "Podczas wyścigu słyszysz znajomych zależnie od odległości i kierunku. Wyłącz tę opcję, aby słyszeć ich wszędzie.",
+ "voice.race": "Głos ze znajomymi",
+ "voice.race_text": "Gdy znajomy z OpenSmash Friends jest w twoim wyścigu, głos włącza się sam. Słyszą cię tylko znajomi.",
  "voice.radio_btn": "Przytrzymaj L3, aby mówić do całego pokoju",
  "voice.radio_btn_desc": "Przytrzymaj przycisk lewego drążka, aby mówić do całego pokoju bez względu na odległość.",
  "voice.reading": "Wczytywanie…",

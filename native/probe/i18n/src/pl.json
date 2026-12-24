@@ -272,6 +272,8 @@
  "voice.no_mic_peer": "Brak mikrofonu",
  "voice.no_room": "Tu nie ma głosu",
  "voice.no_room_text": "Głos i kamera działają tylko w prywatnym pokoju znajomych (Online, Znajomi). W wyścigu lub bitwie z losowymi graczami ich nie ma.",
+ "voice.race": "Głos ze znajomymi",
+ "voice.race_text": "Gdy znajomy z OpenSmash Friends jest w twoim wyścigu, głos włącza się sam. Słyszą cię tylko znajomi.",
  "voice.nobody": "W pokoju nie ma jeszcze nikogo innego.",
  "voice.not_connected": "%s (niepodłączone)",
  "voice.old_lib": "Ta biblioteka głosu nie ma testów: zaktualizuj moda.",

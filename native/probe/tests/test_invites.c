@@ -13,6 +13,8 @@
 #include "../src/online/datadir.h"
 #include "../src/online/friendsvc.h"
 #include "../src/plat.h"
+#include "../src/seatapi.h"
+#include "../src/plat_http.h"
 #include "../src/ui/invites.h"
 #include "../src/ui/ui.h"
 
@@ -68,6 +70,72 @@ static void friends(int reachable) {
     put("kart/friends.txt", text);
 }
 
+static void seat(const char *server, const char *json) {
+    char url[300], out[512];
+    snprintf(url, sizeof url, "%s/test/v1/friends", server);
+    assert(plat_http("POST", url, NULL, json, out, sizeof out, 5000).status == 204);
+}
+static FriendsvcView g_v;
+static const FriendsvcView *view(void) { return friendsvc_view(&g_v), &g_v; }
+static int named(const SeatApiFriend *f, int n, const char *name) {
+    for (int i = 0; i < n; i++) if (!strcmp(f[i].name, name)) return 1;
+    return 0;
+}
+static int is_friend(const char *name) { return view(), named(g_v.list.friends, g_v.list.nfriends, name); }
+static int is_asked(const char *name) { return view(), named(g_v.list.outgoing, g_v.list.noutgoing, name); }
+static void tags(const char *lines) {
+    char text[1200];
+    snprintf(text, sizeof text, "KART1\ntime=%lld\nfriend=00000000000000AA|1|1|0||Ana from Smash\n%s", now(), lines);
+    put("kart/friends.txt", text);
+}
+static void befriend_start(const char *server) {
+    fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+    fake_ui_setting("play_on", "mkwmp");
+    fake_ui_setting("server", server);
+    fake_ui_setting("pin_name", "Luz");
+    fake_ui_setting("pin", "333333");
+    fake_ui_setting("consent18", "1");
+    assert(mkwmp_ui_start(fake_ui_api(), "test"));
+    WAIT(view()->loaded);
+}
+static void test_befriend(const char *server) {
+    char pin[SEATAPI_PIN_LEN + 1], text[4096], lines[900], host[200] = "";
+    const char *const names[] = {"Ana", "Bia", "Dan", "Eva"};
+    for (int i = 0; i < 4; i++) assert(seatapi_register_with(server, names[i], "111111", pin).status == 201);
+    seat(server, "{\"accept\":[\"Luz\"],\"requests\":[[\"Dan\",\"Luz\"],[\"Eva\",\"Luz\"]]}");
+    friendsvc_set_pace(20, 100);
+    befriend_start(server);
+    WAIT(get("kart/game.txt", text, sizeof text) && strstr(text, "\nserver=") && sscanf(strstr(text, "\nserver="), "\nserver=%199[^\n]", host) == 1);
+    // Ana is asked, Dan's request is taken; not Bia (another server), Eva (the app does not know her), Nobody, nor a damaged line
+    snprintf(lines, sizeof lines, "tag=00000000000000AA|%s|ana\ntag=00000000000000AB|%s|Dan\ntag=00000000000000AC|other.example.net|Bia\n"
+             "tag=00000000000000AD|%s|Luz\ntag=x|%s|Bia\ntag=00000000000000AE|%s\n", host, host, host, host, host);
+    WAIT((tags(lines), is_friend("Dan") && is_asked("Ana")));
+    for (int i = 0; i < 4; i++) tags(lines), plat_sleep_ms(500);
+    view();
+    assert(!is_friend("Bia") && !is_asked("Bia") && !is_friend("Eva") && g_v.list.nincoming == 1 && !friends_note_failed(g_v.note));
+    // removed and taken back by the player: never again, also after the next start
+    assert(friendsvc_act(FRIENDS_REMOVE, "Dan"));
+    WAIT(!view()->busy && !is_friend("Dan"));
+    WAIT(friendsvc_act(FRIENDS_CANCEL, "Ana"));
+    WAIT(!view()->busy && !is_asked("Ana"));
+    for (int i = 0; i < 4; i++) tags(lines), plat_sleep_ms(500);
+    assert(!is_friend("Dan") && !is_asked("Dan") && !is_asked("Ana"));
+    assert(fake_ui_close() == 1);
+    befriend_start(server);
+    for (int i = 0; i < 4; i++) tags(lines), plat_sleep_ms(500);
+    assert(!is_friend("Dan") && !is_asked("Dan") && !is_asked("Ana"));
+    // ... but her own request is a yes from both
+    seat(server, "{\"requests\":[[\"Ana\",\"Luz\"]]}");
+    WAIT((tags(lines), is_friend("Ana")));
+    // a name nobody has: no error for the player to read
+    snprintf(lines, sizeof lines, "tag=00000000000000AF|%s|Nobody\n", host);
+    for (int i = 0; i < 4; i++) tags(lines), plat_sleep_ms(500);
+    WAIT(!view()->busy);
+    assert(!friends_note_failed(view()->note));
+    assert(fake_ui_close() == 1);
+    printf("invites: friends of the app become friends by themselves, once\n");
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     char text[4096], n[17], line[1024];
@@ -94,6 +162,7 @@ int main(int argc, char **argv) {
 
     // ---- the game, with the app
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+    fake_ui_setting("server", argv[1]);                     // (no consent: nothing is sent to it)
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(get("kart/game.txt", text, sizeof text));
     assert(!strncmp(text, "KART1\ntime=", 11) && strstr(text, "\ngame=1.0.0\n") && strstr(text, "\nroom=0\n") && strstr(text, "mkw.exe\n"));
@@ -131,7 +200,8 @@ int main(int argc, char **argv) {
     assert(get("kart/game.txt", text, sizeof text) && !strstr(text, "\nme="));
     plat_store(&g_room, 0);
     WAIT(get("kart/game.txt", text, sizeof text) && strstr(text, "\nroom=0\n"));
-    if (!strstr(text, "\nserver=\n")) {
+    {
+        assert(!strstr(text, "\nserver=\n"));
         char me[17], with[40];
         assert(sscanf(strstr(text, "\nme="), "\nme=%16[0-9A-F]\nwith=%33[0-9A-F,]", me, with) == 2 && strlen(me) == 16 && strlen(with) == 33);
         assert(!strstr(text, "uid-") && !strstr(with, me));
@@ -177,6 +247,9 @@ int main(int argc, char **argv) {
     assert(fake_ui_close() == 1);
     assert(!get("kart/game.txt", text, sizeof text));       // the game closed: it says so
     printf("invites: a notice each, once, and none that ended\n");
+
+    // ---- friends of the app become friends here by themselves
+    test_befriend(argv[1]);
 
     // ---- with the real app's own side, when there is one: MKWMP_TEST_APP is the command that runs it on a folder
     char app[1000];

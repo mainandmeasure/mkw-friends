@@ -568,6 +568,8 @@
  "voice.player": "Oyuncu",
  "voice.prox": "Yakınlık sesi",
  "voice.prox_desc": "Yarış sırasında arkadaşlarını mesafe ve yöne göre duyarsın. Bunu kapatırsan onları her yerden duyarsın.",
+ "voice.race": "Arkadaşlarla ses",
+ "voice.race_text": "OpenSmash Friends'ten bir arkadaşın yarışındaysa ses kendiliğinden başlar. Seni yalnızca arkadaşların duyar.",
  "voice.radio_btn": "Tüm odayla konuşmak için L3'ü basılı tut",
  "voice.radio_btn_desc": "Mesafeye bakılmaksızın tüm odayla konuşmak için sol çubuk düğmesini basılı tut.",
  "voice.reading": "Okunuyor…",

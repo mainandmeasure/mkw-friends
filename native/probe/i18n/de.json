@@ -568,6 +568,8 @@
  "voice.player": "Spieler",
  "voice.prox": "Nahbereichs-Chat",
  "voice.prox_desc": "Höre deine Freunde im Rennen je nach Entfernung und Richtung. Deaktiviere dies, um sie überall zu hören.",
+ "voice.race": "Sprachchat mit Freunden",
+ "voice.race_text": "Ist ein Freund aus OpenSmash Friends im selben Rennen, startet der Sprachchat von selbst. Nur Freunde hören dich.",
  "voice.radio_btn": "L3 halten, um zu allen zu sprechen",
  "voice.radio_btn_desc": "Halte die linke Stick-Taste gedrückt, um mit allen im Raum zu sprechen, unabhängig von der Entfernung.",
  "voice.reading": "Wird gelesen…",

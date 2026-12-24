@@ -568,6 +568,8 @@
  "voice.player": "Speler",
  "voice.prox": "Nabijheidschat",
  "voice.prox_desc": "Hoor je vrienden tijdens een race afhankelijk van hun afstand en richting. Zet dit uit om ze overal te horen.",
+ "voice.race": "Spraak met vrienden",
+ "voice.race_text": "Zit een vriend van OpenSmash Friends in je race, dan start de spraak vanzelf. Alleen vrienden horen je.",
  "voice.radio_btn": "Houd L3 vast om met iedereen te praten",
  "voice.radio_btn_desc": "Houd de linker stick ingedrukt om met iedereen in de ruimte te praten, ongeacht de afstand.",
  "voice.reading": "Lezen…",

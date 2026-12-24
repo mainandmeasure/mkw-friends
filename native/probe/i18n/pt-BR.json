@@ -568,6 +568,8 @@
  "voice.player": "Jogador",
  "voice.prox": "Voz por proximidade",
  "voice.prox_desc": "Durante uma corrida, você ouve seus amigos conforme a distância e a direção. Desative para ouvi-los de qualquer lugar.",
+ "voice.race": "Voz com amigos",
+ "voice.race_text": "Quando um amigo do OpenSmash Friends está na sua corrida, a voz começa sozinha. Só seus amigos ouvem você.",
  "voice.radio_btn": "Segure L3 para falar com todos",
  "voice.radio_btn_desc": "Segure o botão do analógico esquerdo para falar com todos na sala, independentemente da distância.",
  "voice.reading": "Lendo…",

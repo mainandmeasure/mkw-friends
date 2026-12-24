@@ -272,6 +272,8 @@
  "voice.no_mic_peer": "Sin micrófono",
  "voice.no_room": "Aquí no hay voz",
  "voice.no_room_text": "La voz y la cámara solo existen en una sala privada de amigos (En línea, Amigos). Las carreras y batallas con emparejamiento no tienen.",
+ "voice.race": "Voz con amigos",
+ "voice.race_text": "Si un amigo de OpenSmash Friends está en tu carrera, la voz empieza sola. Solo te oyen tus amigos.",
  "voice.nobody": "Aún no hay nadie más en la sala.",
  "voice.not_connected": "%s (no conectado)",
  "voice.old_lib": "Esta biblioteca de voz no tiene pruebas: actualiza el mod.",

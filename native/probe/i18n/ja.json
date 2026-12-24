@@ -568,6 +568,8 @@
  "voice.player": "プレイヤー",
  "voice.prox": "近接ボイス",
  "voice.prox_desc": "レース中、距離と方向に応じてフレンドの声が聞こえます。オフにすると、どこにいても声が聞こえます。",
+ "voice.race": "フレンドとのボイス",
+ "voice.race_text": "OpenSmash Friendsのフレンドと同じレースになると、ボイスが自動で始まります。声が聞こえるのはフレンドだけです。",
  "voice.radio_btn": "L3を押し続けてルーム全体に話す",
  "voice.radio_btn_desc": "左スティックボタンを押し続けると、距離に関係なくルーム全体に話せます。",
  "voice.reading": "読み込み中…",

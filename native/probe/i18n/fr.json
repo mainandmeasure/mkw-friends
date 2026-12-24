@@ -568,6 +568,8 @@
  "voice.player": "Joueur",
  "voice.prox": "Chat vocal de proximité",
  "voice.prox_desc": "En course, entendez vos amis selon leur distance et leur direction. Désactivez cette option pour les entendre partout.",
+ "voice.race": "Voix entre amis",
+ "voice.race_text": "Quand un ami d'OpenSmash Friends est dans votre course, la voix démarre toute seule. Seuls vos amis vous entendent.",
  "voice.radio_btn": "Maintenez L3 pour parler à tous",
  "voice.radio_btn_desc": "Maintenez le bouton du stick gauche pour parler à toute la salle, quelle que soit la distance.",
  "voice.reading": "Lecture…",

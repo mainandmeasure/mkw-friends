@@ -272,6 +272,8 @@
  "voice.no_mic_peer": "Kein Mikrofon",
  "voice.no_room": "Kein Sprachchat hier",
  "voice.no_room_text": "Sprachchat und Kamera gibt es nur in einem privaten Freundesraum (Online, Freunde). In einem öffentlichen Rennen oder einer öffentlichen Schlacht gibt es beides nicht.",
+ "voice.race": "Sprachchat mit Freunden",
+ "voice.race_text": "Ist ein Freund aus OpenSmash Friends im selben Rennen, startet der Sprachchat von selbst. Nur Freunde hören dich.",
  "voice.nobody": "Noch ist niemand sonst im Raum.",
  "voice.not_connected": "%s (nicht angeschlossen)",
  "voice.old_lib": "Diese Sprachbibliothek hat keine Tests: Aktualisiere den Mod.",

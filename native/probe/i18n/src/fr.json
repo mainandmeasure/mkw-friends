@@ -272,6 +272,8 @@
  "voice.no_mic_peer": "Pas de microphone",
  "voice.no_room": "Pas de voix ici",
  "voice.no_room_text": "La voix et la caméra n'existent que dans un salon privé entre amis (En ligne, Amis). Une course ou une bataille en salon public n'en a pas.",
+ "voice.race": "Voix entre amis",
+ "voice.race_text": "Quand un ami d'OpenSmash Friends est dans votre course, la voix démarre toute seule. Seuls vos amis vous entendent.",
  "voice.nobody": "Personne d'autre n'est encore dans le salon.",
  "voice.not_connected": "%s (non branché)",
  "voice.old_lib": "Cette bibliothèque vocale n'a pas de tests : mets le mod à jour.",

@@ -9,6 +9,7 @@
 #include "../camlib.h"
 #include "../online/core.h"
 #include "../online/friendsvc.h"
+#include "../online/appbridge.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
 #include "../voiceoff.h"
@@ -36,7 +37,7 @@ static const struct {
         *radio_btn, *radio_btn_desc, *hit_radio, *hit_radio_desc,
         *funny, *funny_desc, *in_room_prox;
     // the Online tab's entry
-    const char *room_title, *room_start, *room_start_text, *no_room, *no_room_text, *in_room, *in_room_on, *in_room_start,
+    const char *room_title, *room_start, *room_start_text, *no_room, *no_room_text, *race, *race_text, *in_room, *in_room_on, *in_room_start,
         *in_room_off, *nobody, *you, *talking, *muted, *no_mic_peer, *player, *loading, *library_missing, *muted_entry;
 } kTextEn = {
     .level = K("voice.level", "Microphone level"),
@@ -104,6 +105,8 @@ static const struct {
     .room_start_text = K("voice.room_start_text", "Who is talking, and the players you muted, show here during a game."),
     .no_room = K("voice.no_room", "No voice here"),
     .no_room_text = K("voice.no_room_text", "Voice and the camera exist only in a private friend room (Online, Friends). A matchmade race or battle has none."),
+    .race = K("voice.race", "Voice with friends"),
+    .race_text = K("voice.race_text", "With a friend from OpenSmash Friends in your race, voice starts by itself. Only friends hear you."),
     .in_room = K("voice.in_room", "In a friend room"),
     .in_room_on = K("voice.in_room_on", "Voice is on. You hear friends throughout the room."),
     .in_room_start = K("voice.in_room_start", "Voice is starting..."),
@@ -573,7 +576,10 @@ static void build_room(const MkwUiBuilder *b, void *user) {
     if (v.lib == VOICEDEV_LIB_MISSING) {
         b->text(b, MKW_UI_TONE_WARN, kText.library_missing);
     } else if (!room.known || room.relay != 2 || !room.room_id) {
-        b->card(b, "voice.state", kText.no_room, kText.no_room_text, &mic, MKW_UI_TONE_NORMAL);
+        static AppbridgeView app;                 // the UI's thread
+        appbridge_view(&app);                     // with the Friends app friends talk in a matchmade lobby too
+        b->card(b, "voice.state", app.app && s.voice ? kText.race : kText.no_room, app.app && s.voice ? kText.race_text : kText.no_room_text,
+                &mic, MKW_UI_TONE_NORMAL);
     } else {
         VoiceFxSettings f = fx_settings();
         const char *text = !s.voice ? kText.in_room_off : !room.running ? kText.in_room_start :

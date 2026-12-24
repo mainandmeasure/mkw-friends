@@ -273,6 +273,8 @@
  "voice.no_mic_peer": "没有麦克风",
  "voice.no_room": "这里没有语音",
  "voice.no_room_text": "语音和摄像头只在私人好友房间中可用（联机、好友）。匹配的比赛或对战中没有。",
+ "voice.race": "好友语音",
+ "voice.race_text": "OpenSmash Friends 的好友与你同场比赛时，语音会自动开始。只有好友能听到你。",
  "voice.nobody": "房间里还没有其他人。",
  "voice.not_connected": "%s（未连接）",
  "voice.old_lib": "这个语音库不支持测试：请更新模组。",

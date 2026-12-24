@@ -568,6 +568,8 @@
  "voice.player": "플레이어",
  "voice.prox": "근접 음성",
  "voice.prox_desc": "레이스 중 거리와 방향에 따라 친구의 목소리가 들립니다. 끄면 어디에 있든 친구의 목소리가 들립니다.",
+ "voice.race": "친구와 음성",
+ "voice.race_text": "OpenSmash Friends 친구와 같은 레이스에 있으면 음성이 저절로 시작됩니다. 친구만 들을 수 있습니다.",
  "voice.radio_btn": "L3를 길게 눌러 방 전체에 말하기",
  "voice.radio_btn_desc": "왼쪽 스틱 버튼을 길게 누르면 거리에 상관없이 방 전체에 말할 수 있습니다.",
  "voice.reading": "불러오는 중…",

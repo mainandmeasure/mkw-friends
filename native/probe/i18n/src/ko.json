@@ -274,6 +274,8 @@
  "voice.no_mic_peer": "마이크 없음",
  "voice.no_room": "여기에는 음성이 없습니다",
  "voice.no_room_text": "음성과 카메라는 친구와의 프라이빗 룸(온라인, 친구)에서만 쓸 수 있습니다. 매치메이킹 레이스나 배틀에는 없습니다.",
+ "voice.race": "친구와 음성",
+ "voice.race_text": "OpenSmash Friends 친구와 같은 레이스에 있으면 음성이 저절로 시작됩니다. 친구만 들을 수 있습니다.",
  "voice.nobody": "아직 룸에 다른 사람이 없습니다.",
  "voice.not_connected": "%s (연결되지 않음)",
  "voice.old_lib": "이 음성 라이브러리에는 테스트 기능이 없습니다: 모드를 업데이트하세요.",

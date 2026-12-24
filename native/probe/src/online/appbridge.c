@@ -97,13 +97,22 @@ static void drop(const char *name) {
 
 static void read_friends(char *buf) {
     static AppFriend list[APPBRIDGE_FRIENDS_MAX];
-    int n = 0, sound = 0;
+    static AppTag tags[APPBRIDGE_FRIENDS_MAX];
+    int n = 0, sound = 0, ntags = 0;
     int64_t time = 0;
     if (read_text("friends.txt", buf)) {
         char *at = buf;
         for (char *l; (l = next_line(&at));) {
             if (!strncmp(l, "time=", 5)) time = atoll(l + 5);
             if (!strcmp(l, "sound=1")) sound = 1;
+            if (!strncmp(l, "tag=", 4) && ntags < APPBRIDGE_FRIENDS_MAX) {
+                char *t[4];
+                if (fields(l + 4, t, 4) != 3 || !hex16(t[0]) || !t[1][0] || !t[2][0] || strlen(t[1]) >= sizeof tags[0].server) continue;
+                snprintf(tags[ntags].server, sizeof tags[0].server, "%s", t[1]);
+                clean(t[2], tags[ntags].tag, sizeof tags[0].tag);
+                ntags++;
+                continue;
+            }
             if (strncmp(l, "friend=", 7) || n == APPBRIDGE_FRIENDS_MAX) continue;
             char *f[6];
             if (fields(l + 7, f, 6) != 6 || !hex16(f[0])) continue;
@@ -126,6 +135,7 @@ static void read_friends(char *buf) {
     memcpy(g_view.friends, list, sizeof list[0] * (size_t)n);
     plat_unlock(&g_lock);
     if (moved && g_host.changed) g_host.changed();
+    if (app && g_host.tags) g_host.tags(tags, ntags);
 }
 
 // The app's id is the friend's: with the kind and its time it is one notice.
