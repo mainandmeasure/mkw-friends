@@ -43,7 +43,7 @@
 #define SEP "/"
 #endif
 // The text that ends every refusal or failure of the updater: the way by hand, for the release found (1.1.0 here)
-#define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/InfinityMP/MKWRecompMP/releases and import it in the Mods page."
+#define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/mainandmeasure/mkw-friends/releases and import it in the Mods page."
 
 static char g_text[16384], g_base[128], g_mod[700], g_data[700], g_game[700];
 #ifdef _WIN32
@@ -68,6 +68,8 @@ static int fake_spawn(const char *exe, const char *args) {
     return g_spawn_ok;
 }
 static void fake_quit(void) { g_quits++; }
+static int g_racing;
+static int racing(void) { return g_racing; }
 
 static int hits(void) {
     char url[200], body[200];
@@ -113,6 +115,7 @@ static const char *update_part(void) {
     *license = 0;
     return g_text;
 }
+#define AUTO_ROW "row_toggle upd.auto \"Install updates by themselves\" on\n"
 #define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWRecompMP " version "\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp on " \
                             "Infinity's servers, with friends, voice and camera.\" icon=info normal\n" \
                             "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
@@ -199,17 +202,65 @@ int main(int argc, char **argv) {
     assert(fake_ui_close() == 1 && hits() == asked);
     // a fork's build of a release: the project's newer releases are no updates of it (they would take its changes away)
     asked = hits();
-    put("mod.json", "{\"version\": \"1.0.0+friends.1\"}");
-    start(MKW_UI_HOST_LAUNCHER, "1.0.0+friends.1");
+    put("mod.json", "{\"version\": \"1.0.0+others.1\"}");
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0+others.1");
     v = settled();
     assert(v.state == UPDATE_DEV && !update_check() && !update_install());
     assert(fake_ui_close() == 1 && hits() == asked);
+    // ---- this fork's own builds: numbered, only from their own tags, and installed without a word
+    UpdSemVer sa, sb;
+    assert(upd_semver_older("1.0.0", "1.0.0+friends.1") && upd_semver_older("1.0.0+friends.9", "1.0.0+friends.10") &&
+           upd_semver_older("1.0.0+friends.10", "1.0.1+friends.1") && upd_semver_older("1.0.0+friends.1", "1.0.1") &&
+           !upd_semver_older("1.0.0+others.1", "1.0.0+others.2"));
+    char vt[UPD_SEMVER_TEXT];
+    assert(upd_tag_version("friends-v2.0.21.12", &sa, vt) && !strcmp(vt, "2.0.21+friends.12") && sa.fork == 12 &&
+           upd_semver_parse("2.0.21+friends.12", &sb) && !upd_semver_cmp(&sa, &sb));
+    static const char *const no[] = {"friends-v2.0.21", "friends-v2.0.21.0", "friends-v2.0.21.x", "friends-v2.0.21.1.1", "friends-v",
+                                     "friends-v.", "friends-v2.0.21-rc.1.1", "friends-v2.0.21.01"};
+    for (size_t i = 0; i < sizeof no / sizeof no[0]; i++) assert(!upd_tag_version(no[i], &sa, vt));
+    api("friends");
+    put("mod.json", "{\"version\": \"1.0.0+friends.1\"}");
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0+friends.1");
+    v = settled();
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.0.0+friends.10") && !strcmp(v.tag, "friends-v1.0.0.10") && v.has_package && v.can_install);
+    update_set_auto(0);                                     // turned off: it only says so
+    assert(!update_auto() && update_watch(3600));
+    plat_sleep_ms(2500);
+    assert(g_spawns == 0 && settled().state == UPDATE_AVAILABLE);
+    assert(fake_ui_close() == 1);
+    // in the game: when it is closed, and not loaded during a race
+    g_racing = 1;
+    update_set_busy(racing);
+    start(MKW_UI_HOST_GAME, "1.0.0+friends.1");
+    update_set_auto(1);
+    assert(update_watch(3600));
+    plat_sleep_ms(2500);
+    assert(g_spawns == 0 && settled().state == UPDATE_AVAILABLE);
+    g_racing = 0;
+    for (uint64_t end = plat_ms() + 15000; plat_ms() < end && !g_spawns; plat_sleep_ms(20)) {}
+    plat_sleep_ms(200);
+    char later[200];
+    snprintf(later, sizeof later, "--version 1.0.0+friends.10 --tag friends-v1.0.0.10 --wait-pid %lu --wait-seconds 604800 --after --quiet",
+             plat_process_id());
+    v = settled();
+    assert(g_spawns == 1 && g_quits == 0 && v.state == UPDATE_STARTED);
+#ifdef _WIN32
+    assert(!strcmp(g_args, later) && v.later && !v.live);
+    assert(has("card upd.started \"Updating to MKWRecompMP 1.0.0+friends.10\" \"The update is installed after the game is closed.\""));
+#endif
+    assert(fake_ui_close() == 1);
+    update_set_busy(NULL);
+    g_spawns = 0;
+    put("mod.json", NULL);
+    api("newer");
+    asked = hits();
+    printf("a fork's builds: their own order and tags; installed by themselves once the game is closed, not when turned off\n");
     // a release's version in a folder that is no installed mod (a test's, a build tree): not by itself
     put("mod.json", NULL);
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
     v = settled();
     assert(v.state == UPDATE_NONE && hits() == asked);
-    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "button upd.check \"Check now\" normal\n"
+    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") AUTO_ROW "button upd.check \"Check now\" normal\n"
                                   "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
     assert(fake_ui_close() == 1);
     // a pre-release that is no release candidate ("1.7.0-test") is a build tree's too
@@ -227,7 +278,7 @@ int main(int argc, char **argv) {
     assert(!strcmp(v.notes, "## What is new\n- Faster friends list\n- A fix for \"quotes\" and \\ slashes"));   // not the older versions below the rule
     assert(has("card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n") && has("section \"What is new\"\n") &&
            has("Faster friends list") && !has("old notes") && has("button upd.install \"" START_INSTALL "\" primary\n") &&
-           has("button upd.check \"Check now\" normal\n"));
+           has(AUTO_ROW "button upd.check \"Check now\" normal\n"));
     assert(!strncmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
                                    "button upd.install \"" START_INSTALL "\" primary\nsection \"What is new\"\n",
                     strlen(ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
@@ -235,7 +286,7 @@ int main(int argc, char **argv) {
     assert(registered("home update card \"MKWRecompMP update\" \"Version 1.1.0 is out. Open Mods > MKWRecompMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)") &&
-           has("It comes with no warranty. Source code: https://github.com/InfinityMP/MKWRecompMP\"\n") &&
+           has("It comes with no warranty. Source code: https://github.com/mainandmeasure/mkw-friends\"\n") &&
            has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
            // NobodyPlaysLonelyNow's attribution line and license, as they are (npln/ADDITIONAL-TERMS.md)
            has("text normal \"Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow\"\n"
@@ -500,7 +551,7 @@ int main(int argc, char **argv) {
     v = settled();
     assert(v.state == UPDATE_CURRENT && !v.latest[0] && !update_install());
     assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.current \"You're on the latest version\" \"MKWRecompMP 1.0.0 is the newest version.\" "
-                                  "icon=download ok\nbutton upd.check \"Check now\" normal\nrow_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
+                                  "icon=download ok\n" AUTO_ROW "button upd.check \"Check now\" normal\nrow_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
     assert(registered("home update", 0));
     api("nopackage");
     update_check();
@@ -523,7 +574,7 @@ int main(int argc, char **argv) {
     start(MKW_UI_HOST_LAUNCHER, "1.1.0");   // nothing found before
     update_check();
     v = settled();
-    assert(v.state == UPDATE_FAILED && has("text warn \"The release list could not be read (HTTP 500). Try again later.\"\n") && has("button upd.check"));
+    assert(v.state == UPDATE_FAILED && has("text warn \"The release list could not be read (HTTP 500). Try again later.\"\n") && has(AUTO_ROW "button upd.check"));
     api("garbage");
     update_check();
     assert(settled().state == UPDATE_FAILED && has("text warn \"The release list could not be understood.\"\n"));
@@ -575,6 +626,7 @@ int main(int argc, char **argv) {
     v = settled();
     asked = hits();
     assert(v.state == UPDATE_NONE && fake_ui_count(MKW_UI_TOAST) == 0);   // the game never asks by itself
+    update_set_auto(0);                                     // the player updates: the toast says where
     assert(update_check_once() == 1);
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && hits() == asked + 1);
@@ -636,6 +688,7 @@ int main(int argc, char **argv) {
     asked = hits();
     assert(UPDATE_WATCH_SECONDS == 3600);
     assert(!update_watch(0) && !update_watch(86401));
+    update_set_auto(0);                                     // (installing by itself: above)
     assert(update_watch(1) && !update_watch(1));
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && hits() == asked + 1);

@@ -461,6 +461,34 @@ def scenarios(tool, tmp):
         expect("sh --live, an older version: the install changed", tree(game) == before, tool, game)
         print(f"  {tool.kind}: --live: everything at once while the game runs, the runtime too; result.txt", flush=True)
 
+    # ---- --after (an update that installs itself): nothing while the game that asked runs, then as --live, also while
+    # the start screen (the same executable) is still open
+    if tool.kind == "c" and stand_in.exists() and tool.sees_processes:
+        root, game = fresh()
+        rel = make_release(root / "release")
+        shutil.copy(stand_in, game / EXE)
+        before = tree(game / "mods")
+        update = ("--version", "1.1.0", "--source", rel, "--after", "--quiet")
+        expect("--after without a process", tool.run(game, *update) == 1, tool, game)
+        screen = subprocess.Popen([str(game / EXE)] + (["-n", "120", "127.0.0.1"] if WINDOWS else ["120"]),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        hold = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            expect("--after with --restart", tool.run(game, *update, "--wait-pid", str(hold.pid), "--restart") == 1, tool, game)
+            code = tool.run(game, *update, "--wait-pid", str(hold.pid), "--wait-seconds", "1")
+            expect(f"--after, the game stays: exit {code}", code == RUNNING and tree(game / "mods") == before, tool, game)
+            hold.kill()
+            hold.wait()
+            code = tool.run(game, *update, "--wait-pid", str(hold.pid), "--wait-seconds", "20")
+            result = (game / ".mkwmp-update/result.txt").read_text()
+            expect(f"--after: exit {code}, {result!r}", code == OK and result.startswith("code=0\nversion=1.1.0\n") and
+                   '"version": "1.1.0"' in (game / "mods/mkwmp/mod.json").read_text() and screen.poll() is None, tool, game)
+        finally:
+            for p in (hold, screen):
+                p.kill()
+                p.wait()
+        print(f"  {tool.kind}: --after: once the game that asked has ended, whatever else runs", flush=True)
+
     # ---- --relaunch (after --live, the start screen closes): the game once the process is gone, and nothing while it stays
     if tool.kind == "c" and stand_in.exists() and tool.sees_processes:
         root, game = fresh()

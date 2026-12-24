@@ -10,7 +10,7 @@ As a program:
     fake_release.py key                 the test key as the updater's list has keys ("test1:<base64url>")
     fake_release.py pem                 the same key as the shell updater has keys (the body of a PEM block)
     fake_release.py serve <port file>   a release list and a seat status on 127.0.0.1, for tests/test_update.c:
-        GET /<scenario>/repos/InfinityMP/MKWRecompMP/releases   the list of that scenario (SCENARIOS)
+        GET /<scenario>/repos/mainandmeasure/mkw-friends/releases   the list of that scenario (SCENARIOS)
         GET /min/<version>/seat/v1/status             a seat status with minModVersion (version "none": without)
         GET /hits                                     how many lists were asked for
 """
@@ -161,6 +161,17 @@ SCENARIOS = {
     "current": [_release("v1.0.0", "the first", _package("1.0.0")), _release("v0.9.0", "older", _package("0.9.0"))],
     # the launcher's releases of today: no package of the mod's own
     "nopackage": [_release("v1.3.0", "launcher only", ["mkwmp-1.3.0-windows-x64.zip", "SHA256SUMS", "SHA256SUMS.sig"])],
+    # this fork's own builds, beside releases that are not (they never win, however high)
+    "friends": [
+        _release("friends-v1.0.0.2", "- Invites", _package("1.0.0+friends.2")),
+        _release("friends-v1.0.0.10", "- Updates by itself", _package("1.0.0+friends.10")),
+        _release("friends-v1.0.0.9", "older", _package("1.0.0+friends.9")),
+        _release("friends-v1.0.0.99", "a draft", _package("1.0.0+friends.99"), draft=True),
+        _release("friends-v1.0.0.0", "no number", _package("1.0.0+friends.0")),
+        _release("friends-v1.0.0", "no build", _package("1.0.0")),
+        _release("others-v3.0.0.1", "another fork's", _package("3.0.0+others.1")),
+        _release("v2.0.0", "the project's own", _package("2.0.0")),
+    ],
     "garbage": {"message": "API rate limit exceeded"},
 }
 
@@ -187,7 +198,7 @@ def serve(port_file):
             parts = path.strip("/").split("/")
             if path == "/hits":
                 return self.answer(200, {"hits": hits[0]})
-            if path.endswith("/repos/InfinityMP/MKWRecompMP/releases") and len(parts) == 5:
+            if path.endswith("/repos/mainandmeasure/mkw-friends/releases") and len(parts) == 5:
                 hits[0] += 1
                 if parts[0] == "broken":
                     return self.answer(500, {"message": "down"})

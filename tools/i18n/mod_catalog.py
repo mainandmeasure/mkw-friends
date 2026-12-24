@@ -62,7 +62,7 @@ MODCORE_FILES = ["bugreport.c", "update.c"]
 # the Infinity Account overlay (npln infinity/): every .c there; their texts come from NPLN's own catalog
 NPLN_I18N = os.path.join(ROOT, "npln", "mod-core", "i18n")
 INFINITY = os.path.join(ROOT, "npln", "mod-core", "src", "infinity")
-PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "InfinityMP/MKWRecompMP"}
+PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "mainandmeasure/mkw-friends", "NPLN_UPDATE_REPO": "mainandmeasure/mkw-friends"}
 
 # the runtime's limits for a catalog (mkw_ui.h)
 KEY = re.compile(r"^[A-Za-z0-9._\-:/]{1,63}$")

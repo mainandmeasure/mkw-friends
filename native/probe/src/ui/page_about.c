@@ -10,6 +10,7 @@
 #include "../online/core.h"
 #include "../online/update.h"
 #include "../plat.h"
+#include "../product.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +29,7 @@ static const struct {
         *install, *install_now, *live_text, *live_text_open, *installed, *installed_text, *installed_reopen, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
         *required, *required_text, *home, *home_text, *in_game, *license, *agpl, *creator, *not_affiliated, *links, *github,
         *github_desc, *details, *runtime, *plugin_api, *running_game, *running_start, *account, *account_desc,
-        *account_on, *reading, *not_set_up, *toast_title, *toast_text;
+        *account_on, *reading, *not_set_up, *toast_title, *toast_text, *alone;
 } kAboutEn = {
     .title = K("about.title", "About"),
     .what = K("about.what", "The MKWRecompMP mod: online play for MKW in mkw-recomp on Infinity's servers, "
@@ -65,7 +66,7 @@ static const struct {
     .license = K("about.license", "License"),
     .agpl = K("about.agpl", "Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you "
                             "may use, study, share and change it under that license. It comes with no warranty. Source code: "
-                            "https://github.com/InfinityMP/MKWRecompMP"),
+                            "https://github.com/" NPLN_UPDATE_REPO),
     .creator = K("about.creator", "Created by %s and contributors."),
     .not_affiliated = K("about.not_affiliated", "A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files."),
     .links = K("about.links", "Links"),
@@ -83,6 +84,7 @@ static const struct {
     .not_set_up = K("about.not_set_up", "Not set up"),
     .toast_title = K("about.toast_title", "MKWRecompMP update available"),
     .toast_text = K("about.toast_text", "A new update for MKWRecompMP (version %s) is available. Update it in the mod's options: Mods > MKWRecompMP > Options > About."),
+    .alone = K("updates.auto", "Install updates by themselves"),
 };
 MKWMP_STR_TABLE(kAbout, kAboutEn)
 #define kAbout (*kAbout_get_())
@@ -128,7 +130,9 @@ static void on_change(void) {
 // (once the overlay is open), it opens the mod's options.
 static void on_found(const char *latest) {
     char text[256];
-    snprintf(text, sizeof text, kAbout.toast_text, latest);
+    if (update_auto() && mkwmp_ui_host() == MKW_UI_HOST_LAUNCHER) return;   // it is installed in a moment, and told then
+    if (update_auto()) snprintf(text, sizeof text, "%s", kAbout.in_game);
+    else snprintf(text, sizeof text, kAbout.toast_text, latest);
     ui_toast_page(MKW_UI_TONE_INFO, "mod-update", kAbout.toast_title, text, "options", 12.0f);
 }
 
@@ -149,7 +153,7 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
     case UPDATE_FAILED: b->text(b, MKW_UI_TONE_WARN, v->error); break;
     case UPDATE_STARTED:
         snprintf(line, sizeof line, kAbout.started, v->latest);
-        b->card(b, "upd.started", line, v->live ? LIVE_TEXT : kAbout.started_text, &download, MKW_UI_TONE_INFO);
+        b->card(b, "upd.started", line, v->later ? kAbout.in_game : v->live ? LIVE_TEXT : kAbout.started_text, &download, MKW_UI_TONE_INFO);
         break;
     case UPDATE_INSTALLED:
         snprintf(line, sizeof line, kAbout.installed, v->latest);
@@ -181,6 +185,8 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
     default: break;
     }
     if (v->checking) b->busy(b, kAbout.checking);
+    int alone = update_auto();
+    if (v->state != UPDATE_DEV && v->state != UPDATE_STARTED && b->row_toggle(b, "upd.auto", kAbout.alone, kAbout.in_game, &alone)) update_set_auto(alone);
     if (v->state == UPDATE_DEV || v->state == UPDATE_STARTED || v->state == UPDATE_INSTALLED) return;
     if (v->checking) b->disabled(b, 1);
     if (b->button(b, "upd.check", kAbout.check, MKW_UI_BUTTON_NORMAL) && !v->checking) update_check();

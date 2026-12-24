@@ -39,6 +39,7 @@
 //   5. swaps file by file: the old file is moved into .mkwmp-update/backup/, the new one moved in, each step
 //      written to backup/manifest.txt first. Any failure puts every file back (so does the next start after a
 //      crash in the middle). The backup of the last update is kept: --rollback puts it back;
+//      --after (an update that installs itself, update.c) is --live once the process --wait-pid has ended;
 //   6. with --restart, starts the game again, whether or not the update went in.
 // The outcome is also written to .mkwmp-update/result.txt ("code=N", "version=X.Y.Z", "message=..."), which the mod
 // reads after a --live start (it shows no window then: --quiet).
@@ -91,7 +92,8 @@ static const char *const kKeys[] = {
 };
 enum { N_KEYS = sizeof kKeys / sizeof kKeys[0] };
 
-#define RELEASES "https://github.com/InfinityMP/MKWRecompMP/releases/download"
+#include "../product.h"
+#define RELEASES "https://github.com/" NPLN_UPDATE_REPO "/releases/download"
 #define WORK_DIR ".mkwmp-update"
 enum { PATH_CAP = 1024, MAX_DOWNLOAD_MB = 2048 };
 enum { EXIT_OK, EXIT_USAGE, EXIT_VERIFY, EXIT_RUNNING, EXIT_ROLLED_BACK, EXIT_INCOMPLETE, EXIT_OTHER };
@@ -110,7 +112,7 @@ static struct {
     Path mod, game, runtime, work, source;
     char version[UPD_SEMVER_TEXT], tag[64];
     unsigned long wait_pid;
-    int wait_seconds, keep_runtime, restart, quiet, rollback, live, relaunch;
+    int wait_seconds, keep_runtime, restart, quiet, rollback, live, after, relaunch;
     FILE *log;
 } C;
 
@@ -1206,6 +1208,18 @@ static int run(void) {
     int live = C.live;
     for (int i = 0; i < g_nsteps && live; i++) live = g_steps[i].root == 'm';
     if (C.live && !live) logf_("--live: this update also replaces the runtime: it waits for the game to close");
+    if (C.after) {   // the game that asked, no other program of its folder: the start screen may stay open, as with --live
+        time_t until = time(NULL) + C.wait_seconds;
+        if (x_pid_alive(C.wait_pid)) logf_("--after: waiting for process %lu to end", C.wait_pid);
+        while (x_pid_alive(C.wait_pid)) {
+            if (time(NULL) >= until) {
+                x_rmtree(stage), x_rmtree(fresh);
+                return finish(EXIT_RUNNING, "The game is still running. MKWRecompMP was not updated.");
+            }
+            x_sleep(500);
+        }
+        x_sleep(500);   // the files of a process that just ended are let go a moment later
+    }
     if (live) {
         logf_("--live: the mod's files are swapped now; the game's next start loads %s", C.version);
     } else if (!wait_for_game()) {
@@ -1295,7 +1309,7 @@ static int find_runtime(void) {
 
 static int usage(void) {
     fprintf(stderr, "usage: mkwmp-updater --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR] [--runtime-dir DIR]\n"
-                    "                     [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]\n"
+                    "                     [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--after] [--quiet]\n"
                     "       mkwmp-updater --rollback [--mod-dir DIR] [--game-dir DIR] [--runtime-dir DIR] [--wait-seconds N] [--restart] [--quiet]\n"
                     "       mkwmp-updater --relaunch --wait-pid PID [--mod-dir DIR] [--game-dir DIR] [--runtime-dir DIR] [--wait-seconds N] [--quiet]\n"
                     "       mkwmp-updater --verify-sums SHA256SUMS SHA256SUMS.sig X.Y.Z\n");
@@ -1312,6 +1326,7 @@ static int updater_main(int argc, char **argv) {
         else if (!strcmp(a, "--quiet")) C.quiet = 1;
         else if (!strcmp(a, "--rollback")) C.rollback = 1;
         else if (!strcmp(a, "--live")) C.live = 1;
+        else if (!strcmp(a, "--after")) C.after = C.live = 1;
         else if (!strcmp(a, "--relaunch")) C.relaunch = 1;
         else if (!v) return usage();
         else if (!strcmp(a, "--version")) snprintf(C.version, sizeof C.version, "%s", v), i++;
@@ -1325,6 +1340,7 @@ static int updater_main(int argc, char **argv) {
         else return usage();
     }
     UpdSemVer version;
+    if (C.after && (!C.wait_pid || C.rollback || C.restart)) return usage();
     if (C.relaunch && (!C.wait_pid || C.rollback || C.version[0])) return usage();
     if (!C.rollback && !C.relaunch) {
         if (!upd_semver_parse(C.version, &version)) return usage();

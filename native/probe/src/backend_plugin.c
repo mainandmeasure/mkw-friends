@@ -630,6 +630,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
         // the first Online Play of the run: one check for a newer mod on the core's worker, a toast when there is one
         npln_on_online_requested(online_requested);
+        update_set_busy(npln_racing);         // an update that installs itself is not loaded during a race
         update_watch(UPDATE_WATCH_SECONDS);   // and at the start, then every hour
         // every Online Play: "Playing as ..." once online, or the overlay's Online tab while online play is not set up
         npln_on_online_click(online_click);
