@@ -60,7 +60,7 @@ static int toast(const char *what) { return fake_ui_dump(g_text, sizeof g_text),
 static void friends(int reachable) {
     char text[1024];
     snprintf(text, sizeof text,
-             "KART1\ntime=%lld\nfriend=00000000000000aa|%d|1|1|Ana|Ana from Smash\nfriend=short|1|0|0||Broken\n"
+             "KART1\ntime=%lld\nfriend=00000000000000AA|%d|1|1|Ana|Ana from Smash\nfriend=short|1|0|0||Broken\n"
              "friend=00000000000000bb|0|0|0||Bo\x01|x\nnonsense\nother=1\n", now(), reachable);
     put("kart/friends.txt", text);
 }
@@ -102,17 +102,17 @@ int main(int argc, char **argv) {
     WAIT(shows("section \"Invite from OpenSmash Friends\""));
     assert(strstr(g_text, "Open a private room to invite") && strstr(g_text, "\"Ana from Smash\" \"In a private room\""));
     assert(!strstr(g_text, "Broken") && !strstr(g_text, "[Invite]"));
-    assert(!appbridge_invite("00000000000000aa"));          // no room: none goes out
+    assert(!appbridge_invite("00000000000000AA"));          // no room: none goes out
     // in a private room
     plat_store(&g_room, 7);
     WAIT((friends(1), shows("[Invite]")));
     WAIT(get("kart/game.txt", text, sizeof text) && strstr(text, "\nroom=1\n"));
     assert(!strstr(g_text, "Open a private room"));
     assert(!appbridge_invite("00000000000000bb"));          // not reachable
-    fake_ui_press_action("inv.00000000000000aa", 0);
+    fake_ui_press_action("inv.00000000000000AA", 0);
     page();
     WAIT(get("kart/ask.txt", text, sizeof text));
-    assert(strstr(text, "\nto=00000000000000aa\n") && sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1 && strlen(n) == 16);
+    assert(strstr(text, "\nto=00000000000000AA\n") && sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1 && strlen(n) == 16);
     assert(shows("\"Inviting...\"") && !strstr(g_text, "[Invite]"));
     snprintf(line, sizeof line, "KART1\nsaid=ffffffffffffffff|old\nsaid=%s|shown\n", n);
     put("kart/told.txt", line);
@@ -130,10 +130,10 @@ int main(int argc, char **argv) {
     assert(!strstr(g_text, "Too Late") && !strstr(g_text, "Short"));
     plat_sleep_ms(1300);
     assert(fake_ui_count(MKW_UI_TOAST) == toasts + 1);
-    snprintf(line, sizeof line, "KART1\ninvite=4444444444444444|%lld|Di||1.9.0|Di\n", now() + 600);
+    snprintf(line, sizeof line, "KART1\ninvite=3333333333333333|%lld|Di||1.9.0|Di\n", now() + 700);   // the same friend once more
     put("kart/told.txt", line);
     WAIT(toast("\"Di invites you to race\" \"They have game version 1.9.0, you have another one.\""));
-    snprintf(line, sizeof line, "KART1\nopened=5555555555555555|%lld|Ed|Ed\nopened=6666666666666666|%lld|Fa|Fa\n", now(), now() - 500);
+    snprintf(line, sizeof line, "KART1\nopened=3333333333333333|%lld|Ed|Ed\nopened=6666666666666666|%lld|Fa|Fa\n", now(), now() - 500);
     put("kart/told.txt", line);
     WAIT(toast("\"Ed opened a private room\""));
     assert(!strstr(g_text, "Fa opened"));
@@ -143,6 +143,29 @@ int main(int argc, char **argv) {
     WAIT(!shows("OpenSmash Friends"));
     assert(fake_ui_close() == 1);
     assert(!get("kart/game.txt", text, sizeof text));       // the game closed: it says so
-    printf("invites: a notice each, once, and none that ended\ntest_invites: OK\n");
+    printf("invites: a notice each, once, and none that ended\n");
+
+    // ---- with the real app's own side, when there is one: MKWMP_TEST_APP is the command that runs it on a folder
+    char app[1000];
+    if (plat_getenv("MKWMP_TEST_APP", app, sizeof app) && app[0]) {
+        static char command[2100];
+        plat_store(&g_room, 0);
+        fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+        assert(mkwmp_ui_start(fake_ui_api(), "test"));
+        snprintf(command, sizeof command, "start /b \"\" %s \"%skart\"", app, g_dir);
+        assert(system(command) == 0);
+        WAIT(shows("\"Gil from Smash\" \"In a private room\""));
+        plat_store(&g_room, 7);
+        WAIT(shows("[Invite]"));
+        plat_sleep_ms(1500);                                // (the app sees the room too)
+        fake_ui_press_action("inv.00000000000000AC", 0);
+        page();
+        WAIT(shows("\"Invite shown\""));
+        WAIT(toast("\"Gil from Smash invites you to race\" \"Online Play, Friends, then join Gil.\""));
+        WAIT(toast("\"Gil from Smash opened a private room\""));
+        assert(fake_ui_close() == 1);
+        printf("invites: the same with the real app's side\n");
+    }
+    printf("test_invites: OK\n");
     return 0;
 }

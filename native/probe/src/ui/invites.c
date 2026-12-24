@@ -74,6 +74,7 @@ static void on_event(const AppEvent *e) {
     else if (e->game[0] && g_version[0] && strcmp(e->game, g_version)) snprintf(text, sizeof text, kInv.version, e->game);
     else if (e->tag[0] && !friend_on_server(e->tag)) snprintf(text, sizeof text, kInv.add_first, tag);
     else snprintf(text, sizeof text, kInv.how, tag);
+    appbridge_sound(e->opened ? "opened" : "invite");
     ui_toast_page(MKW_UI_TONE_INFO, e->opened ? NULL : "invite", title, text, "friends", e->opened ? 0 : 12);
 }
 

@@ -45,5 +45,8 @@ int appbridge_start(const char *dir, const AppbridgeHost *host);
 void appbridge_stop(void);
 void appbridge_game(const char *version);        // "1.0.0": any time
 void appbridge_view(AppbridgeView *out);         // any thread: a copy
+// "invite", "opened", "online", "request" or "message": the game's own sound for it, a file the app made from the
+// player's own copy of the game. Nothing without the file, or when the app's sounds are off. Any thread, does not wait.
+void appbridge_sound(const char *name);
 int appbridge_invite(const char *id);            // any thread: 1 taken (one at a time)
 #endif

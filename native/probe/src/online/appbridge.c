@@ -10,6 +10,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 enum { LOOK_MS = 500, GAME_MS = 2000, APP_S = 15, ASK_S = 20, FILE_CAP = 16384, SEEN_MAX = 32 };
 
@@ -21,7 +24,7 @@ static char g_dir[1024];              // <the app's folder>, with the separator;
 static AppbridgeHost g_host;
 static PlatThread *g_thread;
 static PlatEvent *g_wake;
-static int32_t g_quit, g_registered;
+static int32_t g_quit, g_registered, g_sound;
 
 static int64_t now_s(void) {
     int64_t t[2];
@@ -29,7 +32,7 @@ static int64_t now_s(void) {
     return t[0];
 }
 
-static int hex16(const char *s) { return strlen(s) == 16 && strspn(s, "0123456789abcdef") == 16; }
+static int hex16(const char *s) { return strlen(s) == 16 && strspn(s, "0123456789abcdefABCDEF") == 16; }
 
 // A name another player chose: control characters and the separator go, and it ends at a whole UTF-8 character.
 static void clean(const char *in, char *out, size_t cap) {
@@ -91,12 +94,13 @@ static void drop(const char *name) {
 
 static void read_friends(char *buf) {
     static AppFriend list[APPBRIDGE_FRIENDS_MAX];
-    int n = 0;
+    int n = 0, sound = 0;
     int64_t time = 0;
     if (read_text("friends.txt", buf)) {
         char *at = buf;
         for (char *l; (l = next_line(&at));) {
             if (!strncmp(l, "time=", 5)) time = atoll(l + 5);
+            if (!strcmp(l, "sound=1")) sound = 1;
             if (strncmp(l, "friend=", 7) || n == APPBRIDGE_FRIENDS_MAX) continue;
             char *f[6];
             if (fields(l + 7, f, 6) != 6 || !hex16(f[0])) continue;
@@ -112,6 +116,7 @@ static void read_friends(char *buf) {
     int64_t age = now_s() - time;
     int app = age > -APP_S && age < APP_S;
     if (!app) n = 0;
+    plat_store(&g_sound, app && sound);
     plat_lock(&g_lock);
     int moved = g_view.app != app || g_view.n != n || memcmp(g_view.friends, list, sizeof list[0] * (size_t)n);
     g_view.app = app, g_view.n = n;
@@ -120,8 +125,11 @@ static void read_friends(char *buf) {
     if (moved && g_host.changed) g_host.changed();
 }
 
-static int seen(const char *id) {
-    static char ids[SEEN_MAX][17];
+// The app's id is the friend's: with the kind and its time it is one notice.
+static int seen(char kind, const char *friend_id, const char *time) {
+    static char ids[SEEN_MAX][40];
+    char id[40];
+    snprintf(id, sizeof id, "%c%s%.20s", kind, friend_id, time);
     static int next;
     for (int i = 0; i < SEEN_MAX; i++)
         if (!strcmp(ids[i], id)) return 1;
@@ -149,7 +157,7 @@ static void read_told(char *buf) {
                     if (!strcmp(f[1], kSaid[i].word)) said = kSaid[i].said;
             } else if (!strncmp(l, "invite=", 7) && fields(l + 7, f, 6) == 6 && hex16(f[0])) {
                 int64_t end = atoll(f[1]);
-                if (end <= now || end > now + 3600 || seen(f[0])) continue;
+                if (end <= now || end > now + 3600 || seen('i', f[0], f[1])) continue;
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.server, sizeof e.server);
                 clean(f[4], e.game, sizeof e.game);
@@ -157,7 +165,7 @@ static void read_told(char *buf) {
                 if (e.name[0] && g_host.event) g_host.event(&e);
             } else if (!strncmp(l, "opened=", 7) && fields(l + 7, f, 4) == 4 && hex16(f[0])) {
                 int64_t t = atoll(f[1]);
-                if (t < now - 60 || t > now + 60 || seen(f[0])) continue;
+                if (t < now - 60 || t > now + 60 || seen('o', f[0], f[1])) continue;
                 e.opened = 1;
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.name, sizeof e.name);
@@ -289,6 +297,25 @@ void appbridge_view(AppbridgeView *out) {
     plat_lock_shared(&g_lock);
     *out = g_view;
     plat_unlock_shared(&g_lock);
+}
+
+void appbridge_sound(const char *name) {
+#ifdef _WIN32
+    typedef BOOL(WINAPI * PlayFn)(LPCWSTR, HMODULE, DWORD);
+    static PlayFn play;
+    if (!plat_load(&g_sound)) return;
+    if (!play) {
+        HMODULE m = LoadLibraryExW(L"winmm.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        play = m ? (PlayFn)(void *)GetProcAddress(m, "PlaySoundW") : NULL;
+    }
+    char path[1100];
+    wchar_t w[1100];
+    snprintf(path, sizeof path, "%skart/sounds/%s.wav", g_dir, name);
+    if (play && MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1100))
+        play(w, NULL, 0x20000 | 0x2 | 0x1);   // a file, no other sound without it, and do not wait
+#else
+    (void)name;
+#endif
 }
 
 int appbridge_invite(const char *id) {
