@@ -27,7 +27,7 @@ static const struct {
     .old = K("invite.old", "Needs a newer Friends app"),
     .refused = K("invite.refused", "Not possible now"),
     .in_room = K("invite.in_room", "In a private room"),
-    .in_kart = K("invite.in_kart", "In Mario Kart"),
+    .in_kart = K("invite.in_kart", "Playing now"),
     .here = K("invite.here", "Reachable"),
     .away = K("invite.away", "Not reachable"),
     .none = K("invite.none", "No friends in the Friends app yet."),
