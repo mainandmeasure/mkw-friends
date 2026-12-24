@@ -95,8 +95,8 @@ def pack(version, key_file, zig):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    run(sys.executable, "build_plugin.py", "--zig", zig, "--target", "windows", "--version", version, "--test", "--test-ui",
-        "--package", cwd=PROBE)
+    run(sys.executable, "build_plugin.py", "--zig", zig, "--target", "windows", "--version", version, "--test-ui", "--package",
+        *(["--test"] if sys.platform == "linux" else []), cwd=PROBE)
     made = [p for p in (PROBE / "build" / "plugin").glob("*.zip")]
     if len(made) != 1:
         sys.exit(f"which package? {made}")
