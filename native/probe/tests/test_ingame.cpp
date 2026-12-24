@@ -10,6 +10,9 @@
 // places and timing in both renderers (slide 240 ms, fade 220 ms, gone at 260 ms, the room left for the runtime's FPS
 // display); the page's navigation by synthetic pad, key and mouse events; the actions it posts; the fault path.
 #include "../src/ingame/internal.h"
+extern "C" {
+#include "../src/ui/quickmenu.h"
+}
 
 #include <atomic>
 #include <chrono>
@@ -25,6 +28,8 @@
 
 using namespace mkwmp::ov;
 
+void quickmenu_view(QmView *out) { *out = QmView{}; }   // (the quick menu has a test of its own)
+extern "C" int plat_thread_start(void (*)(void *), void *) { return 0; }
 static int g_failures, g_checks;
 static void Explain();
 #define CHECK(c) do { ++g_checks; if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); g_failures++; Explain(); } } while (0)

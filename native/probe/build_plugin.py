@@ -108,7 +108,7 @@ NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/report.c", "online/races_clea
 # M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
 # Camera and Online > Voice (ui/page_voice.c), the camera test page (ui/page_camera_test.c) and the canvases' shared
 # rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
-NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c", "ui/quickmenu.c"]
+NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
 NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
 # update card (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
@@ -149,7 +149,7 @@ POSIX_HTTP = POSIX_HTTP + ["plat_secret_posix.c"]
 PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
 # the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
 PLUGIN_ONLY = PLUGIN_ONLY + ["swkbdhook.c"]
-PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI
+PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI + ["ui/quickmenu.c"]   # (the hold Start menu: tests/test_quickmenu.c is its test)
 # the in-game overlay (src/ingame.h): its C part (the embedded fonts), its C++ parts, and the mod's own Dear ImGui
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"
