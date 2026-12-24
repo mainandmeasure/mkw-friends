@@ -5,6 +5,9 @@
 
 #include "account.h"
 #include "core.h"
+#include "lobby.h"
+#include "../voiceoff.h"
+#include "../uuid5.h"
 #include "../plat.h"
 
 #include <stdio.h>
@@ -196,17 +199,51 @@ static void read_told(char *buf) {
     if (moved && g_host.changed) g_host.changed();
 }
 
+// Who a player of the lobby is, for the app alone: 16 hex digits made of the server's host and the id the server gave them.
+// Two PCs in one lobby make the same ones, and the id itself is in no file.
+static void lobby_mark(const char *host, const char *uid, char out[17]) {
+    static char line[256 + LOBBY_UID_CAP];   // the bridge's thread
+    uint8_t h[20];
+    int n = snprintf(line, sizeof line, "opensmash friends lobby 1|%s|%s", host, uid);
+    sha1(line, n < 0 ? 0 : (size_t)n < sizeof line ? (size_t)n : sizeof line - 1, h);
+    for (int i = 0; i < 8; i++) snprintf(out + 2 * i, 3, "%02X", h[i]);
+}
+
+// In a lobby the server gives no voice in (matchmade): "me" and "with", so that the app can let two friends of it talk.
+// Nothing in a friend room (the server's own voice is there) or when the player turned voice off.
+static size_t lobby_lines(int room, const char *host, char *out, size_t cap) {
+    static LobbyView v;                       // the bridge's thread
+    char on[8] = "", mark[17];
+    out[0] = 0;
+    if (room || !host[0] || voice_player_is_off()) return 0;
+    if (online_core_setting_get("voice", on, sizeof on) && on[0] == '0') return 0;
+    lobby_view(&v);
+    if (!v.in_lobby || v.n < 2 || !v.members[0].local) return 0;
+    size_t k = 0;
+    lobby_mark(host, v.members[0].uid, mark);
+    k += (size_t)snprintf(out, cap, "me=%s\nwith=", mark);
+    for (int i = 1; i < v.n && k + 20 < cap; i++) {
+        if (v.members[i].local) continue;
+        lobby_mark(host, v.members[i].uid, mark);
+        k += (size_t)snprintf(out + k, cap - k, "%s%s", out[k - 1] == '=' ? "" : ",", mark);
+    }
+    k += (size_t)snprintf(out + k, cap - k, "\n");
+    return k;
+}
+
 static void write_game(int room) {
-    char text[2048], exe[1024] = "", host[200] = "", version[16];
+    char lobby[LOBBY_MEMBERS_MAX * 17 + 40];
+    char text[3072], exe[1024] = "", host[200] = "", version[16];
     OnlineSnapshot s;
     online_core_snapshot(&s);
     plat_exe_path(exe, sizeof exe, "mkw.exe");
     if (s.server[0]) account_server_host(s.server, host, sizeof host);
+    lobby_lines(room, host, lobby, sizeof lobby);
     plat_lock_shared(&g_lock);
     memcpy(version, g_version, sizeof version);
     plat_unlock_shared(&g_lock);
-    snprintf(text, sizeof text, "KART1\ntime=%lld\npid=%lu\nexe=%s\nname=%s\nserver=%s\ngame=%s\nroom=%d\n", (long long)now_s(),
-             plat_process_id(), exe, s.consent ? s.name : "", host, version, room);
+    snprintf(text, sizeof text, "KART1\ntime=%lld\npid=%lu\nexe=%s\nname=%s\nserver=%s\ngame=%s\nroom=%d\n%s", (long long)now_s(),
+             plat_process_id(), exe, s.consent ? s.name : "", host, version, room, lobby);
     write_text("game.txt", text);
 }
 

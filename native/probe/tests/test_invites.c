@@ -8,6 +8,7 @@
 #include "fake_ui.h"
 
 #include "../src/online/appbridge.h"
+#include "../src/online/lobby.h"
 #include "../src/online/core.h"
 #include "../src/online/datadir.h"
 #include "../src/online/friendsvc.h"
@@ -121,6 +122,29 @@ int main(int argc, char **argv) {
     WAIT((friends(1), shows("\"Invite shown\"")));
     assert(strstr(g_text, "[Invite]"));                     // and once more is possible
     printf("invites: sent only from a private room, answered by its own number\n");
+
+    // ---- the players of a lobby without the server's voice, for the app: marks, never an id
+    assert(!strstr(text, "\nme="));                         // (in a friend room)
+    const LobbyRow rows[] = {{"uid-of-mine", "Me", 1}, {"uid-of-ana", "Ana", 0}, {"uid-of-bo", "Bo", 0}};
+    lobby_apply(LOBBY_EV_CHANGE, rows, 3, "x", NULL);
+    plat_sleep_ms(2600);
+    assert(get("kart/game.txt", text, sizeof text) && !strstr(text, "\nme="));
+    plat_store(&g_room, 0);
+    WAIT(get("kart/game.txt", text, sizeof text) && strstr(text, "\nroom=0\n"));
+    if (!strstr(text, "\nserver=\n")) {
+        char me[17], with[40];
+        assert(sscanf(strstr(text, "\nme="), "\nme=%16[0-9A-F]\nwith=%33[0-9A-F,]", me, with) == 2 && strlen(me) == 16 && strlen(with) == 33);
+        assert(!strstr(text, "uid-") && !strstr(with, me));
+        const LobbyRow theirs[] = {{"uid-of-ana", "Ana", 1}, {"uid-of-mine", "Me", 0}};   // what Ana's PC writes
+        lobby_apply(LOBBY_EV_CHANGE, theirs, 2, "x", NULL);
+        char back[17];
+        WAIT(get("kart/game.txt", text, sizeof text) && strstr(text, "\nme=") && sscanf(strstr(text, "\nme="), "\nme=%16[0-9A-F]", back) == 1 && strcmp(back, me));
+        assert(!strncmp(back, with, 16) && strstr(strstr(text, "\nwith="), me));
+        lobby_apply(LOBBY_EV_LEFT, NULL, 0, "x", NULL);
+        WAIT(get("kart/game.txt", text, sizeof text) && !strstr(text, "\nme="));
+        printf("invites: who shares a lobby, told by marks that two PCs make alike\n");
+    }
+    lobby_apply(LOBBY_EV_LEFT, NULL, 0, "x", NULL);
 
     // ---- an invite that arrives: once, not when it ended, and only what can be read
     int toasts = fake_ui_count(MKW_UI_TOAST);
