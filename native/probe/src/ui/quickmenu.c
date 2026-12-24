@@ -35,12 +35,6 @@ int qm_gate(QmGate *g, QmPad *p, uint64_t now, int ready, int race) {
         return key;
     }
     if (g->open) {
-        if (!g->primed) {        // what is held as it opens is not a press
-            g->primed = 1;
-            g->was = in;
-            g->dir = dir_of(p, !race);
-            g->repeat_at = now + FIRST_MS;
-        }
         uint64_t down = in & ~g->was;
         g->was = in;
         int dir = dir_of(p, !race);
@@ -64,23 +58,20 @@ int qm_gate(QmGate *g, QmPad *p, uint64_t now, int ready, int race) {
         if (in & minus) g->with = 1;
         else if (now - g->since >= QM_HOLD_MS) {
             g->fired = g->open = 1;
-            g->primed = 0;
+            g->was = in, g->dir = dir_of(p, !race), g->repeat_at = UINT64_MAX;   // what is held as it opens is no press
         }
     }
     if (g->open || key) {        // open, or closed by this very press: the menu's buttons are not the game's
         g->replay_until = 0;
         g->idle = !race;
-        g->eat = race ? (DPAD | plus) : 0;
+        g->eat = in & (race ? DPAD | plus : ~UINT64_C(0));   // (a button of the menu's is not the game's until it is up)
         if (race) p->buttons &= ~(DPAD | plus);
         else memset(p, 0, sizeof *p);
         return key;
     }
-    if (g->idle) {
-        if (in || p->guide || off(p->lx) || off(p->ly) || off(p->rx) || off(p->ry)) memset(p, 0, sizeof *p);
-        else g->idle = 0;
-        return key;
-    }
-    g->eat &= in;                // (a button of the menu's stays there until it is up)
+    if (g->idle && !race && (off(p->lx) || off(p->ly) || off(p->rx) || off(p->ry))) p->lx = p->ly = p->rx = p->ry = 0;
+    else g->idle = 0;
+    g->eat &= in;
     p->buttons &= ~g->eat;
     if (!g->with) {
         p->buttons &= ~plus;
@@ -147,6 +138,7 @@ static QmGate g_gate;
 static QmRows g_rows;
 static char g_sent[8][17];
 static int g_nsent;
+static char g_who[17];                     // the friend who is shown as chosen: the list changes under the menu
 static int g_taught = -1;
 static uint64_t g_teach_until;
 
@@ -164,6 +156,19 @@ static int people(const AppbridgeView *v, int *index) {
     for (int i = 0; v->app && i < v->n && n < QM_FRIENDS; i++)
         if (v->friends[i].reachable) index[n++] = i;
     return n;
+}
+
+// The chosen friend stays the chosen one when others come and go. 0: that one is gone, and another is shown. (g_lock)
+static int follow(const AppbridgeView *v, const int *index, int n) {
+    if (!g_rows.people) return 1;
+    int at = -1;
+    for (int i = 0; i < n && at < 0; i++)
+        if (!strcmp(v->friends[index[i]].id, g_who)) at = i;
+    int same = at >= 0 || !g_who[0];
+    g_rows.person = at >= 0 ? at : clamp(g_rows.person, 0, n > 0 ? n - 1 : 0);
+    g_rows.first = clamp(g_rows.first, g_rows.person - QM_SEEN + 1 > 0 ? g_rows.person - QM_SEEN + 1 : 0, g_rows.person);
+    snprintf(g_who, sizeof g_who, "%s", n > 0 ? v->friends[index[g_rows.person]].id : "");
+    return same;
 }
 
 static void now_of(QmNow *now, int friends) {
@@ -204,6 +209,8 @@ void quickmenu_view(QmView *o) {
     if (n) snprintf(o->who_text, sizeof o->who_text, TR("quick.online", "%d online"), n);
     else snprintf(o->who_text, sizeof o->who_text, "%s", TR("quick.none", "nobody online"));
     plat_lock(&g_lock);
+    follow(&v, index, n);
+    o->rows = g_rows;
     for (int i = 0; i < n; i++) {
         const AppFriend *f = &v.friends[index[i]];
         snprintf(o->friends[i].name, sizeof o->friends[i].name, "%s", f->name);
@@ -253,7 +260,10 @@ static void quickmenu_filter(MkwPad *pad) {
         QmNow q;
         appbridge_view(&v);
         now_of(&q, people(&v, index));
+        int same = follow(&v, index, q.friends);
         QmDo d = qm_press(&g_rows, &q, key);
+        if (d.row == QM_PEOPLE && !same) d.row = -1;
+        if (g_rows.people) snprintf(g_who, sizeof g_who, "%s", q.friends > 0 ? v.friends[index[g_rows.person]].id : "");
         if (d.close) g_gate.open = 0;
         if (d.row >= 0) act(&d, &v, index);
     }

@@ -26,7 +26,7 @@ typedef struct QmPad {
 } QmPad;
 typedef struct QmGate {
     int held, with, fired;       // Start is down; Minus came with it (the runtime's own shortcut); it opened the menu
-    int open, primed, idle;      // idle: closed, and the game reads nothing until every button is up
+    int open, idle;              // idle: closed, and the sticks are not the game's until they rest
     uint64_t since, replay_until, was, eat, repeat_at;
     int dir;
 } QmGate;

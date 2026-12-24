@@ -135,11 +135,14 @@ static int g_mute_count;
 static int g_thread;   // the voice thread was started
 
 static atomic_int g_mic_muted;
+static PlatLock g_mic_lock = PLAT_LOCK_INIT;   // what is said and what the library does change together
 int voice_mic_is_muted(void) { return atomic_load(&g_mic_muted); }
 void voice_mic_mute(int on) {
-    atomic_store(&g_mic_muted, on != 0);
+    plat_lock(&g_mic_lock);
     // (published after the library's init; it stays loaded)
     if (atomic_load_explicit(&g_fx_api, memory_order_acquire) && g_dll.set_self) g_dll.set_self(on != 0, 0);
+    atomic_store(&g_mic_muted, on != 0);
+    plat_unlock(&g_mic_lock);
     mkwmp_log("voice: my microphone %s", on ? "off" : "on");
 }
 
@@ -292,7 +295,9 @@ static void voice_thread(void *unused) {
             last_enabled = s.enabled;
         }
         g_dll.settings(s.enabled, s.input, s.output, s.input_gain, s.output_gain);
+        plat_lock(&g_mic_lock);
         if (g_dll.set_self) g_dll.set_self(voice_mic_is_muted(), 0);
+        plat_unlock(&g_mic_lock);
 
         // the relay: the seat ticket, the lobby host, the voice port
         char ticket[sizeof last_ticket];

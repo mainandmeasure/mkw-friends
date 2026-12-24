@@ -45,8 +45,19 @@ int main(void) {
     go(0, 8, 0);
     CHECK(go(PLUS, 8, 0) == QM_KEY_CLOSE && !g.open && !out.buttons);
     go(PLUS, 3000, 0), CHECK(!g.open && !out.buttons);
-    go(A, 8, 0), CHECK(!out.buttons);               // nothing until every button was up
+    go(PLUS | A, 8, 0), CHECK(out.buttons == A);    // pressed after it closed: the game's at once
     go(0, 8, 0), go(A, 8, 0), CHECK(out.buttons == A);
+    // B closes it (the caller's), and that B is not the game's; a stick held then rests first, but never into a race
+    go(0, 8, 0), go(PLUS, 8, 0), go(PLUS, 2010, 0), go(0, 8, 0);
+    CHECK(go(BIT(MKW_PAD_B), 8, 0) == QM_KEY_BACK), g.open = 0;
+    go(BIT(MKW_PAD_B) | A, 8, 0), CHECK(out.buttons == A);
+    g.idle = 1, out = (QmPad){.lx = 20000}, qm_gate(&g, &out, t += 8, 1, 0), CHECK(!out.lx && g.idle);
+    out = (QmPad){.lx = 20000, .buttons = A}, qm_gate(&g, &out, t += 8, 1, 1), CHECK(out.lx == 20000 && out.buttons == A && !g.idle);
+    // a direction held since before it opened chooses nothing, a button pressed right after it opened does
+    go(0, 8, 0), go(PLUS | BIT(MKW_PAD_RIGHT), 8, 0), go(PLUS | BIT(MKW_PAD_RIGHT), 2010, 0), CHECK(g.open);
+    CHECK(go(PLUS | BIT(MKW_PAD_RIGHT), 1500, 0) == QM_KEY_NONE);
+    CHECK(go(PLUS | A, 8, 0) == QM_KEY_YES);
+    go(0, 8, 0), go(PLUS, 8, 0), CHECK(!g.open);
     // in a race the kart goes on: only the arrows and Start are the menu's
     go(0, 8, 1), go(PLUS | A, 8, 1), go(PLUS | A, 2000, 1), CHECK(g.open && out.buttons == A && out.lx == 20000);
     CHECK(go(A, 8, 1) == QM_KEY_NONE && out.buttons == A);                      // the stick steers, it does not choose
