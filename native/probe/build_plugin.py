@@ -99,6 +99,8 @@ NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_
 # M6, the lobby and reports: the current lobby in memory (online/lobby.c), Report Abuse (online/report.c), and their
 # pages: Online > Current Lobby and "player" (ui/page_lobby.c, which rosterhook.c and achook.c feed in native mode),
 # "report" (ui/page_report.c); the start's removal of the race history 2.0.11 and older kept (online/races_cleanup.c)
+# the Friends app's list and invites in the game: online/appbridge.c (files in the app's folder), ui/invites.c
+NATIVE_UI = NATIVE_UI + ["online/appbridge.c", "ui/invites.c"]
 NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/report.c", "online/races_cleanup.c", "ui/page_lobby.c",
                          "ui/page_report.c"]
 # M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
@@ -174,7 +176,8 @@ def test_env(folder, **more):
     import os
     config = str(pathlib.Path(folder) / "env-config")
     return dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_NO_BROWSER="1",
-                MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), APPDATA=config, XDG_CONFIG_HOME=config, **more)
+                MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), APPDATA=config, XDG_CONFIG_HOME=config,
+                MKWMP_FRIENDS_DIR=str(pathlib.Path(folder) / "env-friends") + os.sep, **more)
 
 
 def ingame_objects(zig, target, out_dir):
@@ -342,7 +345,7 @@ def test_friends_online(zig, windows, target, out_dir):
     import os
     import tempfile
     import time
-    for name in ("test_friendsvc", "test_page_online", "test_lobby"):
+    for name in ("test_friendsvc", "test_page_online", "test_lobby", "test_invites"):
         exe = out_dir / (name + (".exe" if windows else ""))
         run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
              str(HERE / "tests" / (name + ".c")), str(HERE / "tests" / "fake_ui.c")]

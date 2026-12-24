@@ -14,6 +14,7 @@
 #include "../plat.h"
 #include "discord_avatar.h"
 #include "discord_link.h"
+#include "invites.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -344,6 +345,7 @@ static void build_friends(const MkwUiBuilder *b, void *user) {
     }
     if (!drawer) b->section(b, kFriends.title);   // a drawer's header says it
     build_mkwmp(b, drawer);
+    mkwmp_invites_build(b);
 }
 
 static void *const kPageUser = (void *)(uintptr_t)1;   // build_friends: the page, not the entry
@@ -470,5 +472,6 @@ int mkwmp_page_friends_register(int notifications_order, int online_order) {
     friendsvc_on_events(on_events);
     friendsvc_on_changed(mkwmp_page_friends_badges);
     friendsvc_start();
+    if (mkwmp_ui_host() == MKW_UI_HOST_GAME) mkwmp_invites_start(NULL);
     return ok;
 }

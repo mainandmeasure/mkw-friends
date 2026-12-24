@@ -68,6 +68,7 @@
 #include "ui/page_community.h"     // the page "discord-link" over the game (the runtime's menu_open)
 #include "ui/page_online.h"
 #include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
+#include "ui/invites.h"
 #include "ui/natwatch.h"         // "No answer to the network check" (natcheck.h)
 #include "ui/page_account.h"     // its play button closes the in-game menu
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
@@ -453,6 +454,11 @@ static void crash_on(void *arg) {
     crash_install(NULL, 0);   // the runtime's fault handler comes after it: it only remembers what that one may repair
     mkwmp_log("plugin: online: crash records on (mkwmp-crash.log); offline play had none of the mod's handlers");
 }
+static int in_friend_room(void) {   // (ui/invites.h)
+    mkwmp_voice_room r;
+    return voice_room_state(&r) && r.room_id != 0;
+}
+
 static void on_online(void) {
     if (!plat_thread_start(crash_on, NULL)) mkwmp_log("plugin: online: no thread for the crash records: they stay off");
     natwatch_start(g_mode == MKWMP_MODE_NATIVE);   // issue #46: every mode logs, native mode says it
@@ -527,6 +533,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     crumb_state("loader", "mod");
     crumb_state("recomp", "%s (plugin API %u)", api->port_version ? api->port_version : "?", (unsigned)api_version);
     crumb_state("game", "%s", api->game_version ? api->game_version : "?");
+    mkwmp_invites_game(api->game_version, in_friend_room);
     winepad_start();   // under Wine only, before the runtime's input starts SDL's gamepads (at its first poll)
 
     const char *missing = !api->override_symbol ? "override_symbol" : !api->guest_symbol ? "guest_symbol"
