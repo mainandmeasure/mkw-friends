@@ -42,4 +42,5 @@ void npln_on_active(void (*fn)(void));
 // Whether a kart ran its racing update since the last call while online (and clears it): a race is running. Needs the
 // cheat checks' kart hook (game 1.8.0); 0 without it. Any thread.
 int npln_race_seen(void);
+int npln_racing(void);   // an online race runs now (until three seconds after its last update); any thread, any number of askers
 #endif

@@ -533,7 +533,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     crumb_state("loader", "mod");
     crumb_state("recomp", "%s (plugin API %u)", api->port_version ? api->port_version : "?", (unsigned)api_version);
     crumb_state("game", "%s", api->game_version ? api->game_version : "?");
-    mkwmp_invites_game(api->game_version, in_friend_room);
+    mkwmp_invites_game(api->game_version, in_friend_room, npln_racing);
     winepad_start();   // under Wine only, before the runtime's input starts SDL's gamepads (at its first poll)
 
     const char *missing = !api->override_symbol ? "override_symbol" : !api->guest_symbol ? "guest_symbol"

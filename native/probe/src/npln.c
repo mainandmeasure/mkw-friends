@@ -1817,6 +1817,11 @@ static void kart_post_traced(uint64_t ctrl) {
 }
 
 static volatile int32_t g_race_seen;   // a racing update ran (npln_race_seen takes it)
+static uint64_t g_race_at;            // when the last one ran
+int npln_racing(void) {
+    uint64_t at = __atomic_load_n(&g_race_at, __ATOMIC_RELAXED);
+    return at && plat_ms() - at < 3000 && plat_load(&g_online_now);
+}
 int npln_race_seen(void) { return plat_xchg(&g_race_seen, 0) && plat_load(&g_online_now); }
 
 static uint64_t g_vx_targets[2];
@@ -1857,6 +1862,7 @@ static void profile_dispatch(Cpu *c) {
         const int racing =
             existing_kart && at(vx_pc, A.kart_racing);
 
+        if (racing) __atomic_store_n(&g_race_at, plat_ms(), __ATOMIC_RELAXED);
         if (racing && !plat_load(&g_race_seen))
             plat_xchg(&g_race_seen, 1);
 

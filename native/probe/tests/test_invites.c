@@ -21,7 +21,7 @@
 #include <string.h>
 
 static char g_text[65536], g_dir[900];
-static int32_t g_room;
+static int32_t g_room, g_race;
 
 #define WAIT(cond)                                                                   \
     do {                                                                             \
@@ -36,6 +36,7 @@ static int32_t g_room;
     } while (0)
 
 static int in_room(void) { return plat_load(&g_room) != 0; }
+static int racing(void) { return plat_load(&g_race) != 0; }
 
 static long long now(void) {
     int64_t t[2];
@@ -58,9 +59,10 @@ static int page(void) { return fake_ui_build(MKW_UI_PAGE, "friends", 0, g_text, 
 static int shows(const char *what) { return page(), strstr(g_text, what) != NULL; }
 static int toast(const char *what) { return fake_ui_dump(g_text, sizeof g_text), strstr(g_text, what) != NULL; }
 static void friends(int reachable) {
-    char text[1024];
+    char text[1200];
     snprintf(text, sizeof text,
-             "KART1\ntime=%lld\nfriend=00000000000000AA|%d|1|1|Ana|Ana from Smash\nfriend=short|1|0|0||Broken\n"
+             "KART1\ntime=%lld\nfriend=3333333333333333|1|0|0||Cy\nfriend=6666666666666666|1|0|0||Fa\n"
+             "friend=00000000000000AA|%d|1|1|Ana|Ana from Smash\nfriend=short|1|0|0||Broken\n"
              "friend=00000000000000bb|0|0|0||Bo\x01|x\nnonsense\nother=1\n", now(), reachable);
     put("kart/friends.txt", text);
 }
@@ -71,7 +73,7 @@ int main(int argc, char **argv) {
     assert(argc == 3);
     mkwmp_data_dir_set(argv[2]);
     assert(plat_getenv("MKWMP_FRIENDS_DIR", g_dir, sizeof g_dir) && strstr(g_dir, "env-friends"));
-    mkwmp_invites_game("1.0.0", in_room);
+    mkwmp_invites_game("1.0.0", in_room, racing);
 
     // ---- without the app: nothing is written, nothing is shown
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
@@ -125,14 +127,21 @@ int main(int argc, char **argv) {
     snprintf(line, sizeof line,
              "KART1\ninvite=1111111111111111|%lld|Old||1.0.0|Too Late\ninvite=22|%lld|x|x|x|Short\ninvite=3333333333333333|%lld|Cy||1.0.0|C\x02y\n",
              now() - 5, now() + 60, now() + 600);
+    friends(1);
+    plat_store(&g_race, 1);                                 // not in a race: after it
     put("kart/told.txt", line);
+    plat_sleep_ms(1300);
+    assert(fake_ui_count(MKW_UI_TOAST) == toasts);
+    plat_store(&g_race, 0);
     WAIT(toast("\"Cy invites you to race\" \"Online Play, Friends, then join Cy.\""));
     assert(!strstr(g_text, "Too Late") && !strstr(g_text, "Short"));
     plat_sleep_ms(1300);
     assert(fake_ui_count(MKW_UI_TOAST) == toasts + 1);
-    snprintf(line, sizeof line, "KART1\ninvite=3333333333333333|%lld|Di||1.9.0|Di\n", now() + 700);   // the same friend once more
+    snprintf(line, sizeof line, "KART1\ninvite=7777777777777777|%lld|Gone||1.0.0|Gone\ninvite=3333333333333333|%lld|Di||1.9.0|Di\n", now() + 700, now() + 700);   // the same friend once more
     put("kart/told.txt", line);
     WAIT(toast("\"Di invites you to race\" \"They have game version 1.9.0, you have another one.\""));
+    assert(!strstr(g_text, "Gone"));                        // no friend (any more)
+    friends(1);
     snprintf(line, sizeof line, "KART1\nopened=3333333333333333|%lld|Ed|Ed\nopened=6666666666666666|%lld|Fa|Fa\n", now(), now() - 500);
     put("kart/told.txt", line);
     WAIT(toast("\"Ed opened a private room\""));

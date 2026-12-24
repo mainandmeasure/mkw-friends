@@ -44,15 +44,16 @@ MKWMP_STR_TABLE(kInv, kInvEn)
 
 static char g_version[16];
 
-static int (*g_in_room)(void);
+static int (*g_in_room)(void), (*g_racing)(void);
 
-void mkwmp_invites_game(const char *version, int (*in_room)(void)) {
-    g_in_room = in_room;
+void mkwmp_invites_game(const char *version, int (*in_room)(void), int (*racing)(void)) {
+    g_in_room = in_room, g_racing = racing;
     snprintf(g_version, sizeof g_version, "%s", version ? version : "");
     appbridge_game(version);
 }
 
 static int in_room(void) { return g_in_room && g_in_room(); }
+static int racing(void) { return g_racing && g_racing(); }
 
 static int friend_on_server(const char *tag) {
     static FriendsvcView v;   // the bridge's thread
@@ -75,11 +76,13 @@ static void on_event(const AppEvent *e) {
     else if (e->tag[0] && !friend_on_server(e->tag)) snprintf(text, sizeof text, kInv.add_first, tag);
     else snprintf(text, sizeof text, kInv.how, tag);
     appbridge_sound(e->opened ? "opened" : "invite");
-    ui_toast_page(MKW_UI_TONE_INFO, e->opened ? NULL : "invite", title, text, "friends", e->opened ? 0 : 12);
+    char id[32];   // (one for each friend: a second friend's does not take the first one's place)
+    snprintf(id, sizeof id, "invite-%s", e->id);
+    ui_toast_page(MKW_UI_TONE_INFO, e->opened ? NULL : id, title, text, "friends", e->opened ? 0 : 12);
 }
 
 int mkwmp_invites_start(const char *dir) {
-    static const AppbridgeHost kHost = {.event = on_event, .changed = ui_invalidate, .in_room = in_room};
+    static const AppbridgeHost kHost = {.event = on_event, .changed = ui_invalidate, .in_room = in_room, .busy = racing};
     char own[900];            // (a test copy of the game never reads or writes the player's own app: MKWMP_FRIENDS_DIR)
     if (!dir && plat_getenv("MKWMP_FRIENDS_DIR", own, sizeof own) && own[0]) dir = own;
     return appbridge_start(dir, &kHost);

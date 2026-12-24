@@ -31,13 +31,14 @@ typedef struct AppbridgeView {
 
 typedef struct AppEvent {
     int opened;          // 1: a friend opened a room; 0: an invite
-    char tag[APPBRIDGE_TAG], name[APPBRIDGE_NAME], server[128], game[16];
+    char id[17], tag[APPBRIDGE_TAG], name[APPBRIDGE_NAME], server[128], game[16];
 } AppEvent;
 
 typedef struct AppbridgeHost {
     void (*event)(const AppEvent *e);   // the bridge's thread
     void (*changed)(void);              // the view changed (any page that shows it is stale)
     int (*in_room)(void);
+    int (*busy)(void);                  // 1: an event waits (it is told later, if it still counts then)
 } AppbridgeHost;
 
 // dir: the app's data folder, NULL for this user's own. The online core must run; its stop ends the bridge. 1 started.

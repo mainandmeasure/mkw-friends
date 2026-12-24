@@ -138,6 +138,15 @@ static int seen(char kind, const char *friend_id, const char *time) {
     return 0;
 }
 
+// Only a friend the app names now: one who was removed or blocked since is in its old lines still.
+static int friend_now(const char *id) {
+    int yes = 0;
+    plat_lock_shared(&g_lock);
+    for (int i = 0; g_view.app && i < g_view.n; i++) yes |= !strcmp(g_view.friends[i].id, id);
+    plat_unlock_shared(&g_lock);
+    return yes;
+}
+
 static void read_told(char *buf) {
     static const struct { const char *word; int said; } kSaid[] = {{"shown", APPBRIDGE_SHOWN}, {"sent", APPBRIDGE_SENT}, {"noanswer", APPBRIDGE_NOANSWER},
                                                                     {"old", APPBRIDGE_OLD}, {"refused", APPBRIDGE_REFUSED}};
@@ -148,6 +157,7 @@ static void read_told(char *buf) {
     int waiting = g_view.said == APPBRIDGE_ASKING, late = waiting && now_s() - g_asked_at > ASK_S;
     plat_unlock_shared(&g_lock);
     int64_t now = now_s();
+    int busy = g_host.busy && g_host.busy();
     if (read_text("told.txt", buf)) {
         char *at = buf, *f[6];
         for (char *l; (l = next_line(&at));) {
@@ -155,9 +165,12 @@ static void read_told(char *buf) {
             if (!strncmp(l, "said=", 5) && fields(l + 5, f, 2) == 2 && asked[0] && !strcmp(f[0], asked)) {
                 for (size_t i = 0; i < sizeof kSaid / sizeof kSaid[0]; i++)
                     if (!strcmp(f[1], kSaid[i].word)) said = kSaid[i].said;
+            } else if (busy) {
+                continue;
             } else if (!strncmp(l, "invite=", 7) && fields(l + 7, f, 6) == 6 && hex16(f[0])) {
                 int64_t end = atoll(f[1]);
-                if (end <= now || end > now + 3600 || seen('i', f[0], f[1])) continue;
+                if (end <= now || end > now + 3600 || !friend_now(f[0]) || seen('i', f[0], f[1])) continue;
+                snprintf(e.id, sizeof e.id, "%s", f[0]);
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.server, sizeof e.server);
                 clean(f[4], e.game, sizeof e.game);
@@ -165,8 +178,9 @@ static void read_told(char *buf) {
                 if (e.name[0] && g_host.event) g_host.event(&e);
             } else if (!strncmp(l, "opened=", 7) && fields(l + 7, f, 4) == 4 && hex16(f[0])) {
                 int64_t t = atoll(f[1]);
-                if (t < now - 60 || t > now + 60 || seen('o', f[0], f[1])) continue;
+                if (t < now - 60 || t > now + 60 || !friend_now(f[0]) || seen('o', f[0], f[1])) continue;
                 e.opened = 1;
+                snprintf(e.id, sizeof e.id, "%s", f[0]);
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.name, sizeof e.name);
                 if (e.name[0] && g_host.event) g_host.event(&e);

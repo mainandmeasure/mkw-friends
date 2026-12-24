@@ -8,8 +8,8 @@
 #include "ui.h"
 
 // Before the start: the game's version, and what says whether this player is in a private friend room (the game's own
-// voice library, voice.c: the pages' copy of it, voicedev.h, is loaded by its page only).
-void mkwmp_invites_game(const char *version, int (*in_room)(void));
+// voice library, voice.c: the pages' copy of it, voicedev.h, is loaded by its page only). racing: a notice waits until the race is over; NULL: none waits.
+void mkwmp_invites_game(const char *version, int (*in_room)(void), int (*racing)(void));
 int mkwmp_invites_start(const char *dir);              // dir: NULL, or the app's folder in tests
 void mkwmp_invites_build(const MkwUiBuilder *b);       // nothing without the app
 #endif
