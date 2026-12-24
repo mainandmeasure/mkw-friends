@@ -15,6 +15,7 @@ enum { VOLUMES = 5 };
 static const int kVolumes[VOLUMES] = {100, 80, 60, 40, 20};
 
 int setmenu_volume_percent(int index) { return kVolumes[index < 0 ? 0 : index >= VOLUMES ? VOLUMES - 1 : index]; }
+int setmenu_volume_count(void) { return VOLUMES; }
 int setmenu_volume_index(int percent) {
     int best = 0;
     for (int i = 1; i < VOLUMES; i++)

@@ -11,6 +11,10 @@
 // Native mode, once from mkw_plugin_init.
 void voicefx_init(const MkwPluginApi *api);
 
+// Player 1's pad goes through fn first (the mod has one input filter: the quick menu, ui/quickmenu.h).
+typedef void (*voicefx_pad_fn)(MkwPad *pad);
+void voicefx_pad_first(voicefx_pad_fn fn);
+
 // The voice thread, once per settings pass.
 void voicefx_poll(void);
 void voicefx_step(void);

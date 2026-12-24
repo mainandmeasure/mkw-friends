@@ -34,5 +34,6 @@ int setmenu_msbt(const SetmenuBlock *in, int blocks, uint32_t count, const Setme
 void setmenu_free(SetmenuBlock *out, int blocks);
 int setmenu_volume_index(int percent);      // the option nearest to it
 int setmenu_volume_percent(int index);
+int setmenu_volume_count(void);              // options, the loudest first
 
 #endif

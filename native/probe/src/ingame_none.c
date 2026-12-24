@@ -10,6 +10,9 @@ int ingame_install(const IngameHost *host) {
     return INGAME_NONE;
 }
 int ingame_tier(void) { return INGAME_NONE; }
+int ingame_quick_install(const struct MkwPluginApi *api, void (*log)(const char *fmt, ...)) { (void)api, (void)log; return 0; }
+int ingame_quick_ready(void) { return 0; }
+void ingame_quick_show(void) {}
 int ingame_page_toggle(const char *by) { (void)by; return 0; }
 int ingame_page_open(void) { return 0; }
 int ingame_text_entry(const char *title, int min_len, int max_len, int digits_only, char *out, size_t cap) {

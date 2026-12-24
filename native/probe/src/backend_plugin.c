@@ -49,6 +49,7 @@
 #include "guesthook.h"
 #include "hacks.h"
 #include "ingame.h"
+#include "ui/quickmenu.h"
 #include "launcher.h"
 #include "log.h"
 #include "nnssl.h"
@@ -641,7 +642,10 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         // the lobby's members and the cheat checks' flags stay in the process: Current Lobby (ui/page_lobby.h)
         roster_set_sink(mkwmp_lobby_roster);
         ac_set_sink(mkwmp_lobby_flag);
-        if (api_version >= 4 && has_settings(api)) voicefx_init(api);
+        if (api_version >= 4 && has_settings(api)) {
+            voicefx_init(api);
+            quickmenu_init(api, npln_racing);   // hold Start: a small menu, on voicefx's pad filter
+        }
     } else {
         seatd_watch_friends();   // direct mode: seatd's own watcher (nothing unless seatd was started)
         // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on

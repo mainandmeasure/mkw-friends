@@ -416,23 +416,44 @@ done:
 // MKWMP_DEV_PAD names, for two hidden copies of the game online on one PC.
 #include <stdio.h>
 #include <stdlib.h>
+static void dev_shot(const uint8_t *rgba, int w, int h, int row, void *user) {   // the picture with every overlay
+    FILE *f = fopen(user, "wb");
+    if (!f) return;
+    fprintf(f, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", w, h);
+    for (int y = 0; y < h; y++) fwrite(rgba + (size_t)y * (size_t)row, 4, (size_t)w, f);
+    fclose(f);
+}
 static void dev_pad(MkwPad *pad) {
     const char *path = getenv("MKWMP_DEV_PAD");
     FILE *f = path ? fopen(path, "r") : NULL;
     unsigned long long b;
-    int x, y;
+    int x, y, shot = 0;
+    static int shown;
+    static char name[1024];
     if (!f) return;
-    if (fscanf(f, "%llx %d %d", &b, &x, &y) == 3) pad->buttons |= b, pad->lx = x, pad->ly = y;
+    if (fscanf(f, "%llx %d %d %d", &b, &x, &y, &shot) >= 3) pad->buttons |= b, pad->lx = x, pad->ly = y;
+    if (shot && shot != shown) {
+        shown = shot;
+        snprintf(name, sizeof name, "%s.%d.pam", path, shot);
+        const MkwPluginApi *api = atomic_load(&g_api);
+        if (api) api->frame_capture(1280, 720, dev_shot, name);
+    }
     fclose(f);
 }
 #endif
+
+static _Atomic(voicefx_pad_fn) g_first;
+void voicefx_pad_first(voicefx_pad_fn fn) { atomic_store(&g_first, fn); }
 
 static void filter(MkwPad *pad, void *user) {
     (void)user;
 #ifdef MKWMP_DEV_PAD
     if (pad && pad->player == 0) dev_pad(pad);
 #endif
-    if (!pad || pad->player != 0 || !atomic_load(&g_configured)) return;
+    if (!pad || pad->player != 0) return;
+    void (*first)(MkwPad *) = atomic_load(&g_first);
+    if (first) first(pad);
+    if (!atomic_load(&g_configured)) return;
     if (!atomic_flag_test_and_set_explicit(&g_pad_busy, memory_order_acquire)) {
         uint64_t now = plat_ms();
         // Disarm once across room changes. The pad state machine suppresses a captured L3

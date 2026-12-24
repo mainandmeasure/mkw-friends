@@ -108,7 +108,7 @@ NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/report.c", "online/races_clea
 # M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
 # Camera and Online > Voice (ui/page_voice.c), the camera test page (ui/page_camera_test.c) and the canvases' shared
 # rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
-NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
+NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c", "ui/quickmenu.c"]
 NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
 # update card (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
@@ -154,7 +154,7 @@ PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"
 INGAME_C = ["ingame/fonts.c"]
-INGAME_CPP = ["core.cpp", "kit.cpp", "page.cpp", "toasts_exact.cpp", "toasts_basic.cpp"]
+INGAME_CPP = ["core.cpp", "kit.cpp", "page.cpp", "toasts_exact.cpp", "toasts_basic.cpp", "quick.cpp"]
 IMGUI_CPP = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp"]
 CXX = ["-std=c++20", "-O2", "-fno-exceptions", "-fno-rtti", "-fvisibility=hidden",
        '-DIMGUI_USER_CONFIG="imconfig_mkwmp.h"', f"-I{INGAME}", f"-I{IMGUI}"]
@@ -288,7 +288,7 @@ def test_ui(zig, lib):
 
 def test_voicefx(zig, windows, target, out_dir):
     """Pure rules, synthetic vehicle snapshots and room changes without a microphone or game."""
-    for name, sources in [("test_voicefx", []), ("test_voicefx_rules", ["voicefx_rules.c"]),
+    for name, sources in [("test_voicefx", []), ("test_quickmenu", []), ("test_voicefx_rules", ["voicefx_rules.c"]),
                           ("test_voicefx_room", ["voicefx_rules.c", "kartrace.c"])]:
         exe = out_dir / (name + (".exe" if windows else ""))
         run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS,

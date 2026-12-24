@@ -52,6 +52,9 @@ int voice_active(void);
 int voice_room_api(void);
 // 1 when voice chat is on in the settings (the launcher's or the mod's), as last read.
 int voice_enabled(void);
+// The player's own microphone, for this run of the game: muted, they still hear everyone. Any thread.
+void voice_mic_mute(int on);
+int voice_mic_is_muted(void);
 // The library's calls; nothing without the room API. Room mode on: the relay is joined with voice chat off too (the
 // camera needs the room), and a relay that speaks friend rooms carries voice in a friend room only.
 void voice_room_mode(int on);

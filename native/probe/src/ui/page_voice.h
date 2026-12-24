@@ -26,6 +26,10 @@ void page_voice_settings_read(void);
 // The camera test page's mirror switch: stored and written (keys camera_mirror).
 void page_voice_set_mirror(int on);
 
+// The quick menu's two switches (quickmenu.c): funny voices, and friends heard by how near they are. Any thread; -1: as it is.
+void page_voice_quick_get(int *funny, int *near_only);
+void page_voice_quick_set(int funny, int near_only);
+
 // Registers the sidebar entry options/voice (replacing the placeholder: same id), the Online tab's entry online/voice
 // (replacing page_online.c's, so call this after mkwmp_page_online_register) and the page "camera-test"
 // (page_camera_test.c). `order` is the position in the Options sidebar. Points the voice library at the mod's folder.

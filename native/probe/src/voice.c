@@ -134,6 +134,15 @@ static uint64_t g_mutes[VOICE_MAX_MUTES];   // the launcher's list (the mod has 
 static int g_mute_count;
 static int g_thread;   // the voice thread was started
 
+static atomic_int g_mic_muted;
+int voice_mic_is_muted(void) { return atomic_load(&g_mic_muted); }
+void voice_mic_mute(int on) {
+    atomic_store(&g_mic_muted, on != 0);
+    // (published after the library's init; it stays loaded)
+    if (atomic_load_explicit(&g_fx_api, memory_order_acquire) && g_dll.set_self) g_dll.set_self(on != 0, 0);
+    mkwmp_log("voice: my microphone %s", on ? "off" : "on");
+}
+
 static void dll_log(const char *line) { mkwmp_log("%s", line); }
 
 static int load_dll(void) {
@@ -283,6 +292,7 @@ static void voice_thread(void *unused) {
             last_enabled = s.enabled;
         }
         g_dll.settings(s.enabled, s.input, s.output, s.input_gain, s.output_gain);
+        if (g_dll.set_self) g_dll.set_self(voice_mic_is_muted(), 0);
 
         // the relay: the seat ticket, the lobby host, the voice port
         char ticket[sizeof last_ticket];

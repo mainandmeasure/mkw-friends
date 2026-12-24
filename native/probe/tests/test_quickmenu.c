@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
+// The quick menu's rules (src/quickmenu.c, its pure part): Start held, what the game reads meanwhile, and the five rows.
+#define QUICKMENU_TEST
+#include "../src/ui/quickmenu.c"
+
+#include <stdio.h>
+
+static int fails;
+#define CHECK(x) ((x) ? (void)0 : (void)(fails++, printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #x)))
+static QmGate g;
+static uint64_t t = 1000;
+static QmPad out;
+static int go(uint64_t buttons, int ms, int race) {   // one reading, ms after the last
+    t += (uint64_t)ms;
+    out = (QmPad){.buttons = buttons, .lx = race ? 20000 : 0};
+    return qm_gate(&g, &out, t, 1, race);
+}
+#define PLUS BIT(MKW_PAD_PLUS)
+#define A BIT(MKW_PAD_A)
+
+int main(void) {
+    // a short Start reaches the game on its release, for a moment
+    go(PLUS, 8, 0), CHECK(!out.buttons);
+    go(PLUS | A, 300, 0), CHECK(out.buttons == A);
+    go(0, 8, 0), CHECK(out.buttons == PLUS);
+    go(0, 40, 0), CHECK(out.buttons == PLUS);
+    go(0, 40, 0), CHECK(!out.buttons);
+    // Minus and Plus stay the runtime's own shortcut, whichever came first
+    go(PLUS | BIT(MKW_PAD_MINUS), 8, 0), CHECK(out.buttons == (PLUS | BIT(MKW_PAD_MINUS)));
+    go(PLUS | BIT(MKW_PAD_MINUS), 5000, 0), CHECK(!g.open && out.buttons);
+    go(0, 8, 0), CHECK(!out.buttons);
+    go(PLUS, 8, 0), go(PLUS | BIT(MKW_PAD_MINUS), 50, 0), CHECK(out.buttons == (PLUS | BIT(MKW_PAD_MINUS)));
+    go(0, 8, 0), CHECK(!out.buttons);
+    // two seconds open it; the release and what follows never reach the game
+    go(PLUS, 8, 0), go(PLUS, 1990, 0), CHECK(!g.open && qm_held(&g, t) == 1990);
+    go(PLUS, 20, 0), CHECK(g.open && !out.buttons && !qm_held(&g, t));
+    CHECK(go(PLUS, 500, 0) == QM_KEY_NONE && g.open);
+    CHECK(go(0, 8, 0) == QM_KEY_NONE && g.open && !out.buttons);
+    CHECK(go(BIT(MKW_PAD_DOWN), 8, 0) == QM_KEY_DOWN && !out.buttons);
+    CHECK(go(BIT(MKW_PAD_DOWN), 100, 0) == QM_KEY_NONE);
+    CHECK(go(BIT(MKW_PAD_DOWN), 300, 0) == QM_KEY_DOWN);
+    CHECK(go(A, 8, 0) == QM_KEY_YES && !out.buttons);
+    // Start closes it, and holding on does not open it again
+    go(0, 8, 0);
+    CHECK(go(PLUS, 8, 0) == QM_KEY_CLOSE && !g.open && !out.buttons);
+    go(PLUS, 3000, 0), CHECK(!g.open && !out.buttons);
+    go(A, 8, 0), CHECK(!out.buttons);               // nothing until every button was up
+    go(0, 8, 0), go(A, 8, 0), CHECK(out.buttons == A);
+    // in a race the kart goes on: only the arrows and Start are the menu's
+    go(0, 8, 1), go(PLUS | A, 8, 1), go(PLUS | A, 2000, 1), CHECK(g.open && out.buttons == A && out.lx == 20000);
+    CHECK(go(A, 8, 1) == QM_KEY_NONE && out.buttons == A);                      // the stick steers, it does not choose
+    CHECK(go(A | BIT(MKW_PAD_RIGHT), 8, 1) == QM_KEY_RIGHT && out.buttons == A);
+    CHECK(go(A | PLUS, 8, 1) == QM_KEY_CLOSE && out.buttons == A && out.lx == 20000);
+    go(A | PLUS, 8, 1), CHECK(out.buttons == A);
+    go(A, 8, 1), CHECK(out.buttons == A);
+    // it cannot be shown: every button is the game's
+    out = (QmPad){.buttons = PLUS};
+    qm_gate(&g, &out, t + 9000, 0, 0), CHECK(out.buttons == PLUS && !g.open);
+
+    QmRows r = {0};
+    QmNow n = {.mic = 1, .volume = 4, .volumes = 5, .funny = 1, .near_me = 1, .friends = 7};
+    QmDo d = qm_press(&r, &n, QM_KEY_YES);
+    CHECK(d.row == QM_MIC && d.value == 0);
+    CHECK(qm_press(&r, &n, QM_KEY_RIGHT).row == -1);         // on already
+    CHECK(qm_press(&r, &n, QM_KEY_LEFT).row == QM_MIC);
+    qm_press(&r, &n, QM_KEY_UP), CHECK(r.at == 0);
+    qm_press(&r, &n, QM_KEY_DOWN);
+    CHECK(qm_press(&r, &n, QM_KEY_RIGHT).row == -1);         // the loudest
+    d = qm_press(&r, &n, QM_KEY_LEFT), CHECK(d.row == QM_VOLUME && d.value == 3);
+    qm_press(&r, &n, QM_KEY_DOWN), d = qm_press(&r, &n, QM_KEY_LEFT), CHECK(d.row == QM_FUNNY && d.value == 0);
+    qm_press(&r, &n, QM_KEY_DOWN), d = qm_press(&r, &n, QM_KEY_RIGHT), CHECK(d.row == QM_HEAR && d.value == 0);
+    qm_press(&r, &n, QM_KEY_DOWN), qm_press(&r, &n, QM_KEY_DOWN), CHECK(r.at == QM_PEOPLE);
+    n.race = 1, qm_press(&r, &n, QM_KEY_YES), CHECK(!r.people);
+    n.race = 0, qm_press(&r, &n, QM_KEY_YES), CHECK(r.people);
+    for (int i = 0; i < 9; i++) qm_press(&r, &n, QM_KEY_DOWN);
+    CHECK(r.person == 6 && r.first == 2);
+    d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == QM_PEOPLE && d.value == 6);
+    n.friends = 0, d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == -1 && r.person == 0);
+    CHECK(!qm_press(&r, &n, QM_KEY_BACK).close && !r.people);
+    CHECK(qm_press(&r, &n, QM_KEY_BACK).close && qm_press(&r, &n, QM_KEY_CLOSE).close);
+    printf(fails ? "%d FAILED\n" : "test_quickmenu: all passed\n", fails);
+    return fails != 0;
+}

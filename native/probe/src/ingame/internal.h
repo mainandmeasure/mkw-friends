@@ -85,6 +85,10 @@ void DrawEntry(float width, float height, float dt);
 // The page's state for the tests and the log: {"open","entry","focus","modal","shown","input","capturing","stops":[ids]}.
 std::string PageState();
 
+// ---------------------------------------------------------------- the quick menu (quick.cpp; ../quickmenu.h)
+// One frame of it on ImGui's foreground list, by quickmenu_view. False: nothing to show any more.
+bool DrawQuick(float width, float height, float dt);
+
 // ---------------------------------------------------------------- the player's actions (core.cpp)
 // POST /local/v1/overlay/action {"action","args"} on the action thread; `args` is a JSON object.
 void Act(const std::string &action, const std::string &args = "{}");

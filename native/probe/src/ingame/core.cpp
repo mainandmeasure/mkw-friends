@@ -27,6 +27,8 @@
 
 #include "imgui.h"
 
+extern "C" int plat_thread_start(void (*fn)(void *arg), void *arg); // plat.h (C)
+
 namespace mkwmp::ov {
 
 static_assert(sizeof(MkwDrawVert) == sizeof(ImDrawVert) && offsetof(MkwDrawVert, x) == offsetof(ImDrawVert, pos) &&
@@ -48,6 +50,7 @@ IngameHost g_host;
 const MkwPluginApi *g_api = nullptr;
 std::atomic<int> g_tier{INGAME_NONE};
 std::atomic<bool> g_faulted{false};  // the drawing faulted: off for good, nothing is asked any more
+std::atomic<bool> g_quick{false};    // the quick menu alone (ingame_quick_install)
 std::atomic<bool> g_drawn{false};    // the runtime called the drawing once: the picture's size is known
 std::atomic<float> g_height{0};      // the picture's, at the last frame
 std::atomic<int> g_cards{0};         // cards on screen at the last frame
@@ -420,6 +423,23 @@ void Draw(const MkwOverlay *o, void *) {
         Hide();
         return;
     }
+    if (g_quick.load()) {
+        if (tier != INGAME_EXACT || !EnsureFonts(o->height)) {
+            if (tier != INGAME_EXACT) g_faulted = true; // no triangles or fonts here: no menu, and Start stays the game's
+            return;
+        }
+        ImGui::SetCurrentContext(g_ctx);
+        ImGuiIO &io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(o->width, o->height);
+        io.DisplayFramebufferScale = ImVec2(1, 1);
+        io.DeltaTime = o->dt > 0.0001f ? (o->dt < 0.1f ? o->dt : 0.1f) : 0.0001f;
+        ImGui::NewFrame();
+        const bool more = DrawQuick(o->width, o->height, io.DeltaTime);
+        ImGui::Render();
+        Submit(o, ImGui::GetDrawData());
+        if (!more) Show(0); // (the pad's next reading turns it on again when there is something)
+        return;
+    }
     const float top = StackTop(o);
     g_boxes.clear();
     bool waiting = false;
@@ -768,10 +788,31 @@ int ingame_install(const IngameHost *host) {
     return g_tier.load();
 }
 
-int ingame_tier(void) { return g_tier.load(); }
+int ingame_tier(void) { return g_quick.load() ? INGAME_NONE : g_tier.load(); }
+
+int ingame_quick_install(const MkwPluginApi *api, void (*log)(const char *fmt, ...)) {
+    if (!api || !ExactApi(api) || !API_HAS(api, overlay_set) || !API_HAS(api, overlay_show)) return 0;
+    g_host = IngameHost{};
+    g_host.api = api, g_host.log = log, g_host.thread_start = plat_thread_start;
+    g_api = api;
+    g_quick = true;
+    if (!api->overlay_set(Draw, nullptr) || !plat_thread_start(FontThread, nullptr)) return 0;
+    if (API_HAS(api, overlay_on_fault)) api->overlay_on_fault(Draw, Faulted, nullptr);
+    g_tier = INGAME_EXACT;
+    Show(1); // one frame: the picture's size, for the fonts
+    return 1;
+}
+int ingame_quick_ready(void) {
+    if (!g_quick.load() || g_faulted.load() || g_font_failed.load()) return 0;
+    std::lock_guard<std::mutex> lock(g_font_lock);
+    return g_font_done != 0;
+}
+void ingame_quick_show(void) {
+    if (g_quick.load() && !g_faulted.load()) Show(1);
+}
 
 int ingame_toast(const char *kind, const char *title, const char *body) {
-    if (g_faulted.load() || g_tier.load() == INGAME_NONE) return 0;
+    if (g_faulted.load() || g_quick.load() || g_tier.load() == INGAME_NONE) return 0;
     static std::atomic<unsigned> next{0};
     Toast t;
     t.id = "local:" + std::to_string(++next);

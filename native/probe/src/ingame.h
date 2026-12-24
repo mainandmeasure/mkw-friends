@@ -70,6 +70,12 @@ int ingame_text_entry(const char *title, int min_len, int max_len, int digits_on
 // thread. 1: it will show; 0: no in-game toasts on this runtime now (the caller has logged it).
 int ingame_toast(const char *kind, const char *title, const char *body);
 
+// The quick menu alone (quickmenu.h), native mode, in place of ingame_install: nothing is asked of a launcher and no toast
+// or page is drawn (ingame_tier stays INGAME_NONE). From mkw_plugin_init; 1 on, 0 no plugin API 5.
+int ingame_quick_install(const struct MkwPluginApi *api, void (*log)(const char *fmt, ...));
+int ingame_quick_ready(void);   // its fonts are there: any thread
+void ingame_quick_show(void);   // there is something to draw (quickmenu_view); it goes off by itself. Any thread
+
 
 #ifdef __cplusplus
 }

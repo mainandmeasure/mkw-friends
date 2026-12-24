@@ -277,6 +277,31 @@ void setmenu_voice_set(int what, int on, int volume) {
     if (!online_core_post(job_menu, NULL)) job_menu(NULL);
 }
 
+void page_voice_quick_get(int *funny, int *near_only) {
+    plat_lock(&g_lock);
+    int mine = V.loaded || g_dirty;
+    *funny = F.funny, *near_only = F.prox;
+    plat_unlock(&g_lock);
+    if (!mine) *funny = flag("voice_funny", 1), *near_only = flag("voice_prox", 1);   // (no page read them yet)
+}
+static void job_quick(void *arg) {   // read first: the change then goes into what the file says
+    int mask = (int)(intptr_t)arg;
+    job_read(NULL);
+    plat_lock(&g_lock);
+    if (mask & 4) F.funny = (mask & 1) != 0;
+    if (mask & 8) F.prox = (mask & 2) != 0;
+    plat_unlock(&g_lock);
+    changed((mask & 4 ? W_FUNNY : 0) | (mask & 8 ? W_PROX : 0));
+}
+void page_voice_quick_set(int funny, int near_only) {
+    int mask = (funny > 0 ? 1 : 0) | (near_only > 0 ? 2 : 0) | (funny >= 0 ? 4 : 0) | (near_only >= 0 ? 8 : 0);
+    plat_lock(&g_lock);
+    if (funny >= 0) F.funny = funny != 0;
+    if (near_only >= 0) F.prox = near_only != 0;
+    plat_unlock(&g_lock);
+    online_core_post(job_quick, (void *)(intptr_t)mask);
+}
+
 void page_voice_settings_read(void) { online_core_post(job_read, NULL); }
 
 void page_voice_set_mirror(int on) {

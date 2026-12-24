@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
+// See quickmenu.h.
+#include "quickmenu.h"
+
+#include "../mkw_plugin.h"
+
+#include <string.h>
+
+// ---- pure ----------------------------------------------------------------------------------------------------------
+#define BIT(b) (UINT64_C(1) << (b))
+#define DPAD (BIT(MKW_PAD_UP) | BIT(MKW_PAD_DOWN) | BIT(MKW_PAD_LEFT) | BIT(MKW_PAD_RIGHT))
+enum { STICK = 16000, REST = 8000, FIRST_MS = 380, NEXT_MS = 130 };
+
+static int off(int32_t v) { return v > REST || v < -REST; }
+
+static int dir_of(const QmPad *p, int stick) {
+    uint64_t b = p->buttons;
+    if (b & BIT(MKW_PAD_UP) || (stick && p->ly > STICK)) return QM_KEY_UP;
+    if (b & BIT(MKW_PAD_DOWN) || (stick && p->ly < -STICK)) return QM_KEY_DOWN;
+    if (b & BIT(MKW_PAD_LEFT) || (stick && p->lx < -STICK)) return QM_KEY_LEFT;
+    if (b & BIT(MKW_PAD_RIGHT) || (stick && p->lx > STICK)) return QM_KEY_RIGHT;
+    return QM_KEY_NONE;
+}
+
+int qm_held(const QmGate *g, uint64_t now) {
+    return g->held && !g->fired && now > g->since ? (int)(now - g->since) : 0;
+}
+
+int qm_gate(QmGate *g, QmPad *p, uint64_t now, int ready, int race) {
+    const uint64_t plus = BIT(MKW_PAD_PLUS), minus = BIT(MKW_PAD_MINUS), in = p->buttons;
+    int key = QM_KEY_NONE;
+    if (!ready) {
+        memset(g, 0, sizeof *g);
+        return key;
+    }
+    if (g->open) {
+        if (!g->primed) {        // what is held as it opens is not a press
+            g->primed = 1;
+            g->was = in;
+            g->dir = dir_of(p, !race);
+            g->repeat_at = now + FIRST_MS;
+        }
+        uint64_t down = in & ~g->was;
+        g->was = in;
+        int dir = dir_of(p, !race);
+        if (down & plus) key = QM_KEY_CLOSE;
+        else if (!race && down & BIT(MKW_PAD_B)) key = QM_KEY_BACK;
+        else if (!race && down & BIT(MKW_PAD_A)) key = QM_KEY_YES;
+        else if (dir != g->dir) key = dir, g->repeat_at = now + FIRST_MS;
+        else if (dir && now >= g->repeat_at) key = dir, g->repeat_at = now + NEXT_MS;
+        g->dir = dir;
+        if (key == QM_KEY_CLOSE) g->open = 0;
+    }
+    if (!(in & plus)) {
+        if (g->held && !g->fired && !g->with) g->replay_until = now + QM_REPLAY_MS;   // a normal press, late
+        g->held = g->fired = g->with = 0;
+    } else if (!g->held) {
+        g->held = 1;
+        g->since = now;
+        g->with = (in & minus) != 0;
+        g->fired = g->open || key == QM_KEY_CLOSE;   // (the press that closes it does not open it again)
+    } else if (!g->fired && !g->with) {
+        if (in & minus) g->with = 1;
+        else if (now - g->since >= QM_HOLD_MS) {
+            g->fired = g->open = 1;
+            g->primed = 0;
+        }
+    }
+    if (g->open || key) {        // open, or closed by this very press: the menu's buttons are not the game's
+        g->replay_until = 0;
+        g->idle = !race;
+        g->eat = race ? (DPAD | plus) : 0;
+        if (race) p->buttons &= ~(DPAD | plus);
+        else memset(p, 0, sizeof *p);
+        return key;
+    }
+    if (g->idle) {
+        if (in || p->guide || off(p->lx) || off(p->ly) || off(p->rx) || off(p->ry)) memset(p, 0, sizeof *p);
+        else g->idle = 0;
+        return key;
+    }
+    g->eat &= in;                // (a button of the menu's stays there until it is up)
+    p->buttons &= ~g->eat;
+    if (!g->with) {
+        p->buttons &= ~plus;
+        if (!g->held && now < g->replay_until) p->buttons |= plus;
+    }
+    return key;
+}
+
+static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+QmDo qm_press(QmRows *r, const QmNow *now, int key) {
+    QmDo d = {-1, 0, 0};
+    if (key == QM_KEY_CLOSE) {
+        d.close = 1;
+        return d;
+    }
+    if (now->race) r->people = 0;
+    if (r->people) {
+        r->person = clamp(r->person, 0, now->friends > 0 ? now->friends - 1 : 0);
+        if (key == QM_KEY_BACK || key == QM_KEY_LEFT) r->people = 0;
+        else if (key == QM_KEY_UP && r->person > 0) r->person--;
+        else if (key == QM_KEY_DOWN && r->person < now->friends - 1) r->person++;
+        else if (key == QM_KEY_YES && now->friends > 0) d.row = QM_PEOPLE, d.value = r->person;
+        r->first = clamp(r->first, r->person - QM_SEEN + 1 > 0 ? r->person - QM_SEEN + 1 : 0, r->person);
+        return d;
+    }
+    if (key == QM_KEY_BACK) d.close = 1;
+    else if (key == QM_KEY_UP) r->at = clamp(r->at - 1, 0, QM_ROWS - 1);
+    else if (key == QM_KEY_DOWN) r->at = clamp(r->at + 1, 0, QM_ROWS - 1);
+    else if (key == QM_KEY_LEFT || key == QM_KEY_RIGHT || key == QM_KEY_YES) {
+        if (r->at == QM_PEOPLE) {
+            if (key != QM_KEY_LEFT && !now->race) r->people = 1, r->person = r->first = 0;
+        } else if (r->at == QM_VOLUME) {
+            int v = clamp(now->volume + (key == QM_KEY_RIGHT) - (key == QM_KEY_LEFT), 0, now->volumes - 1);
+            if (v != now->volume) d.row = QM_VOLUME, d.value = v;
+        } else {
+            int is = r->at == QM_MIC ? now->mic : r->at == QM_FUNNY ? now->funny : now->near_me;
+            // (Hear Friends has its two words side by side: left is "Near me")
+            int to = key == QM_KEY_YES ? !is : (key == QM_KEY_RIGHT) != (r->at == QM_HEAR);
+            if (to != is) d.row = r->at, d.value = to;
+        }
+    }
+    return d;
+}
+
+#ifndef QUICKMENU_TEST
+
+#include "../ingame.h"
+#include "../log.h"
+#include "../online/appbridge.h"
+#include "../plat.h"
+#include "../setmenu.h"
+#include "../voice.h"
+#include "../voicefx.h"
+#include "page_voice.h"
+#include "strings.h"
+
+#include <stdio.h>
+
+static PlatLock g_lock = PLAT_LOCK_INIT;   // the gate, the rows, who was invited
+static const MkwPluginApi *g_api;
+static int (*g_racing)(void);
+static QmGate g_gate;
+static QmRows g_rows;
+static char g_sent[8][17];
+static int g_nsent;
+static int g_taught = -1;
+static uint64_t g_teach_until;
+
+static int racing(void) { return g_racing && g_racing(); }
+
+static int was_sent(const char *id) {
+    for (int i = 0; i < g_nsent; i++)
+        if (!strcmp(g_sent[i], id)) return 1;
+    return 0;
+}
+
+// The friends who can be reached, those in the Friends app (never the whole list: nobody invites who is away).
+static int people(const AppbridgeView *v, int *index) {
+    int n = 0;
+    for (int i = 0; v->app && i < v->n && n < QM_FRIENDS; i++)
+        if (v->friends[i].reachable) index[n++] = i;
+    return n;
+}
+
+static void now_of(QmNow *now, int friends) {
+    int on, volume, funny, near_me;
+    setmenu_voice_get(&on, &volume);
+    page_voice_quick_get(&funny, &near_me);
+    *now = (QmNow){.mic = on && !voice_mic_is_muted(), .volume = setmenu_volume_count() - 1 - setmenu_volume_index(volume),
+                   .volumes = setmenu_volume_count(),
+                   .funny = funny, .near_me = near_me, .race = racing(), .friends = friends};
+}
+
+void quickmenu_view(QmView *o) {
+    static AppbridgeView v;      // the present thread's
+    int index[QM_FRIENDS];
+    memset(o, 0, sizeof *o);
+    uint64_t now = plat_ms();
+    plat_lock(&g_lock);
+    o->open = g_gate.open, o->held = qm_held(&g_gate, now), o->rows = g_rows, o->teach = now < g_teach_until;
+    plat_unlock(&g_lock);
+    o->hint = TR("quick.hint", "Hold Start (+): mic and friends");
+    if (!o->open) return;
+    appbridge_view(&v);
+    int n = people(&v, index);
+    now_of(&o->now, n);
+    o->title = TR("quick.title", "Friends");
+    o->label[QM_MIC] = TR("quick.mic", "My Mic");
+    o->label[QM_VOLUME] = TR("voice.menu_volume", "Friends' Volume");
+    o->label[QM_FUNNY] = TR("quick.funny", "Funny Voices");
+    o->label[QM_HEAR] = TR("quick.hear", "Hear Friends");
+    o->label[QM_PEOPLE] = TR("quick.people", "Play Together");
+    o->near_me = TR("quick.near", "Near me"), o->always = TR("quick.always", "Always");
+    o->on = TR("quick.on", "On"), o->off = TR("quick.off", "Off");
+    o->later = TR("quick.later", "after this race");
+    o->nobody = TR("quick.nobody", "Nobody is online yet");
+    o->foot = TR("quick.foot", "Start (+) closes this");
+    o->foot_race = TR("quick.foot_race", "Use the arrows. Start (+) closes this");
+    o->foot_people = v.in_room ? o->foot : TR("quick.room", "First: Online Play, Friends, Create Room");
+    if (n) snprintf(o->who_text, sizeof o->who_text, TR("quick.online", "%d online"), n);
+    else snprintf(o->who_text, sizeof o->who_text, "%s", TR("quick.none", "nobody online"));
+    plat_lock(&g_lock);
+    for (int i = 0; i < n; i++) {
+        const AppFriend *f = &v.friends[index[i]];
+        snprintf(o->friends[i].name, sizeof o->friends[i].name, "%s", f->name);
+        const char *line = was_sent(f->id) ? TR("quick.invited", "Invited!")
+                         : f->room ? TR("invite.in_room", "In a private room")
+                         : v.in_room && g_rows.people && g_rows.person == i ? TR("quick.press", "Press A to invite")
+                         : f->kart ? TR("invite.in_kart", "Playing now") : TR("quick.is_online", "Online");
+        snprintf(o->friends[i].line, sizeof o->friends[i].line, "%s", line);
+    }
+    plat_unlock(&g_lock);
+}
+
+static void act(const QmDo *d, const AppbridgeView *v, const int *index) {
+    if (d->row == QM_MIC) {
+        int on, volume;
+        setmenu_voice_get(&on, &volume);
+        if (d->value && !on) setmenu_voice_set(SETMENU_VOICE, 1, volume);
+        voice_mic_mute(!d->value);
+    } else if (d->row == QM_VOLUME) setmenu_voice_set(SETMENU_VOLUME, 1, setmenu_volume_percent(setmenu_volume_count() - 1 - d->value));
+    else if (d->row == QM_FUNNY) page_voice_quick_set(d->value, -1);
+    else if (d->row == QM_HEAR) page_voice_quick_set(-1, d->value);
+    else if (d->row == QM_PEOPLE && v->in_room) {
+        const char *id = v->friends[index[d->value]].id;
+        if (!was_sent(id) && appbridge_invite(id)) snprintf(g_sent[g_nsent++ % 8], sizeof g_sent[0], "%s", id);
+        if (g_nsent > 8) g_nsent = 8;
+    }
+}
+
+static void quickmenu_filter(MkwPad *pad) {
+    static AppbridgeView v;      // under g_lock
+    int index[QM_FRIENDS];
+    if (!g_api || !pad) return;
+    int show = 0;
+    uint64_t now = plat_ms();
+    plat_lock(&g_lock);
+    int was = g_gate.open;
+    QmPad p = {pad->buttons, pad->lx, pad->ly, pad->rx, pad->ry, pad->guide};
+    int key = qm_gate(&g_gate, &p, now, ingame_quick_ready(), racing());
+    if (g_gate.open && !was) {
+        memset(&g_rows, 0, sizeof g_rows);
+        g_nsent = 0;
+        g_teach_until = 0;
+        if (!g_taught) g_taught = 1, g_api->setting_set("quick_taught", "1");
+        mkwmp_log("quick menu: open%s", racing() ? " (in a race)" : "");
+    }
+    if (key) {
+        QmNow q;
+        appbridge_view(&v);
+        now_of(&q, people(&v, index));
+        QmDo d = qm_press(&g_rows, &q, key);
+        if (d.close) g_gate.open = 0;
+        if (d.row >= 0) act(&d, &v, index);
+    }
+    if (!g_taught && !g_gate.open && !g_teach_until && voice_is_online() && !racing() && ingame_quick_ready())
+        g_teach_until = now + 7000;                // once: the first time online, until the menu was opened once
+    show = g_gate.open || qm_held(&g_gate, now) >= QM_SHOW_MS || now < g_teach_until;
+    plat_unlock(&g_lock);
+    pad->buttons = p.buttons, pad->lx = p.lx, pad->ly = p.ly, pad->rx = p.rx, pad->ry = p.ry, pad->guide = p.guide;
+    if (show) ingame_quick_show();
+}
+
+void quickmenu_init(const MkwPluginApi *api, int (*is_racing)(void)) {
+    char v[8] = "";
+    g_racing = is_racing;
+    if (!ingame_quick_install(api, mkwmp_log)) return;
+    g_taught = api->setting_get("quick_taught", v, sizeof v) && v[0] == '1';
+    g_api = api;
+    voicefx_pad_first(quickmenu_filter);
+    mkwmp_log("quick menu: on (hold Start)");
+}
+
+#endif
