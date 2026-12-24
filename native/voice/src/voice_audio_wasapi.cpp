@@ -578,7 +578,7 @@ std::vector<Device> ListDevices(bool capture) {
         IMMDeviceEnumerator *enumerator = nullptr;
         if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
             int default_index = -1;
-            const std::vector<devices::Candidate> list = capture ? CaptureCandidates(enumerator, default_index, nullptr) : RenderCandidates(enumerator);
+            const std::vector<devices::Candidate> list = capture ? devices::InOrder(CaptureCandidates(enumerator, default_index, nullptr), default_index) : RenderCandidates(enumerator);
             for (const devices::Choice &c : devices::Choices(list, capture)) out.push_back({Utf8(c.id), Utf8(c.name)});
         }
         SafeRelease(enumerator);

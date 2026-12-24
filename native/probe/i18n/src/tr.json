@@ -274,7 +274,7 @@
  "voice.no_mic": "Mikrofon bulunamadı. Bir tane tak ya da başka birini seç.",
  "voice.no_mic_peer": "Mikrofon yok",
  "voice.no_room": "Burada ses yok",
- "voice.no_room_text": "Ses ve kamera yalnızca özel bir arkadaş odasında vardır (Çevrimiçi, Arkadaşlar). Eşleştirmeli yarışta veya savaşta yoktur.",
+ "voice.no_room_text": "Ses ve kamera özel arkadaş odasında vardır (Çevrimiçi, Arkadaşlar). Diğer yarışlarda ses, OpenSmash Friends arkadaşınla kendiliğinden başlar.",
  "voice.race": "Arkadaşlarla ses",
  "voice.race_text": "OpenSmash Friends'ten bir arkadaşın yarışındaysa ses kendiliğinden başlar. Seni yalnızca arkadaşların duyar.",
  "voice.nobody": "Odada henüz başka kimse yok.",
@@ -290,7 +290,7 @@
  "voice.talking": "Konuşuyor",
  "voice.test_mic_desc": "Mikrofonunun ne kadar yüksek olduğunu gösterir. Hiçbir yere bir şey gönderilmez.",
  "voice.unknown_player": "Bilinmeyen oyuncu",
- "voice.voice_on_desc": "Özel odada arkadaşlarınla konuş. Ses yalnızca orada vardır: eşleştirmeli yarışta yoktur.",
+ "voice.voice_on_desc": "Özel odadaki arkadaşlarınla konuş. Diğer yarışlarda seni yalnızca OpenSmash Friends arkadaşların duyar.",
  "voice.you": "%s (sen)",
  "updates.need_title": "Çevrim içi oynamak için güncelle",
  "updates.need_text": "Çevrim içi oynamak için MKWRecompMP'nin en son sürümü gerekiyor. Aşağıdan güncelle, sonra oyunu yeniden başlat. Çevrim dışı oynamaya devam edebilirsin.",
@@ -313,5 +313,11 @@
  "quick.none": "kimse çevrimiçi değil",
  "quick.invited": "Davet edildi!",
  "quick.press": "Davet etmek için A'ya bas",
- "quick.is_online": "Çevrimiçi"
+ "quick.is_online": "Çevrimiçi",
+ "quick.auto": "Otomatik",
+ "quick.no_mic": "bulunamadı",
+ "quick.mute": "Burada, seninle. A: sustur",
+ "quick.unmute": "Susturuldu. A: duy",
+ "quick.here": "Burada, seninle",
+ "quick.join": "Katılmak için: Çevrimiçi Oyna, Arkadaşlar"
 }

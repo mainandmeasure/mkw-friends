@@ -237,8 +237,8 @@ static size_t lobby_lines(int room, const char *host, char *out, size_t cap) {
         lobby_mark(host, v.members[i].uid, mark);
         k += (size_t)snprintf(out + k, cap - k, "%s%s", out[k - 1] == '=' ? "" : ",", mark);
     }
-    int volume = online_core_setting_get("voice_out_gain", gain, sizeof gain) ? atoi(gain) : 0;   // Friends' Volume: the app plays them
-    k += (size_t)snprintf(out + k, cap - k, "\nvolume=%d\n", volume < 1 || volume > 100 ? 100 : volume);
+    int volume = online_core_setting_get("voice_out_gain", gain, sizeof gain) ? atoi(gain) : 100;   // Friends' Volume: the app plays them
+    k += (size_t)snprintf(out + k, cap - k, "\nvolume=%d\n", volume < 0 || volume > 100 ? 100 : volume);
     return k;
 }
 

@@ -273,7 +273,7 @@
  "voice.no_mic": "Não foi encontrado nenhum microfone. Liga um ou escolhe outro.",
  "voice.no_mic_peer": "Sem microfone",
  "voice.no_room": "Aqui não há voz",
- "voice.no_room_text": "A voz e a câmara só existem numa sala privada de amigos (Online, Amigos). Uma corrida ou batalha em sala pública não tem nenhuma das duas.",
+ "voice.no_room_text": "A voz e a câmara existem numa sala privada de amigos (Online, Amigos). Noutras corridas, a voz começa sozinha com um amigo do OpenSmash Friends.",
  "voice.race": "Voz com amigos",
  "voice.race_text": "Quando um amigo do OpenSmash Friends está na tua corrida, a voz começa sozinha. Só os teus amigos te ouvem.",
  "voice.nobody": "Ainda não há mais ninguém na sala.",
@@ -289,7 +289,7 @@
  "voice.talking": "A falar",
  "voice.test_mic_desc": "Mostra o volume do teu microfone. Nada é enviado.",
  "voice.unknown_player": "Jogador desconhecido",
- "voice.voice_on_desc": "Fala com os amigos numa sala privada. A voz só existe aí: uma corrida em sala pública não a tem.",
+ "voice.voice_on_desc": "Fala com os amigos numa sala privada. Noutras corridas, só os amigos do OpenSmash Friends te ouvem.",
  "voice.you": "%s (tu)",
  "updates.need_title": "Atualiza para jogar online",
  "updates.need_text": "Precisas da versão mais recente do MKWRecompMP para jogar online. Atualiza abaixo e depois abre o jogo outra vez. Ainda podes jogar offline.",
@@ -312,5 +312,11 @@
  "quick.none": "ninguém online",
  "quick.invited": "Convidado!",
  "quick.press": "Prime A para convidar",
- "quick.is_online": "Online"
+ "quick.is_online": "Online",
+ "quick.auto": "Automático",
+ "quick.no_mic": "nenhum encontrado",
+ "quick.mute": "Aqui contigo. A: silenciar",
+ "quick.unmute": "Silenciado. A: ouvir",
+ "quick.here": "Aqui contigo",
+ "quick.join": "Para entrar: Jogar online, Amigos"
 }

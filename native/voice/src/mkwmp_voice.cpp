@@ -437,7 +437,7 @@ void NetLoop() {
         if (g_test.active) { applied_once = false; continue; }
         if (!applied_once || want.input != applied.input || want.output != applied.output) audio::SetDevices(want.input, want.output);
         audio::SetMicGain(audio::VolumeGain(audio::ValidVolume(want.input_gain)));
-        audio::SetVolume(audio::VolumeGain(audio::ValidVolume(want.output_gain)));
+        audio::SetVolume(want.output_gain <= 0 ? 0.0f : audio::VolumeGain(audio::ValidVolume(want.output_gain)));   // (0: silent)
         applied = want;
         applied_once = true;
         const bool run = want.enabled && subscribed && s != INVALID_SOCKET;
@@ -847,8 +847,7 @@ MKWMP_VOICE_API int mkwmp_voice_test_chime(const char *output_id, int output_gai
 }
 
 MKWMP_VOICE_API int mkwmp_voice_test_level(void) {
-    if (!g_test_active.load()) return 0;
-    g_test_poll = NowMs();
+    if (g_test_active.load()) g_test_poll = NowMs();   // (else the room's own microphone, 0 while it is closed)
     const float peak = audio::MicPeak();
     return static_cast<int>(std::lround(std::clamp(peak, 0.0f, 1.0f) * 100.0f));
 }

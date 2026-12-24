@@ -70,12 +70,17 @@ int main(void) {
     qm_gate(&g, &out, t + 9000, 0, 0), CHECK(out.buttons == PLUS && !g.open);
 
     QmRows r = {0};
-    QmNow n = {.mic = 1, .volume = 4, .volumes = 5, .funny = 1, .near_me = 1, .friends = 7};
+    QmNow n = {.mic = 1, .volume = 4, .volumes = 5, .funny = 1, .near_me = 1, .friends = 8, .mics = 3};
     QmDo d = qm_press(&r, &n, QM_KEY_YES);
     CHECK(d.row == QM_MIC && d.value == 0);
     CHECK(qm_press(&r, &n, QM_KEY_RIGHT).row == -1);         // on already
     CHECK(qm_press(&r, &n, QM_KEY_LEFT).row == QM_MIC);
     qm_press(&r, &n, QM_KEY_UP), CHECK(r.at == 0);
+    qm_press(&r, &n, QM_KEY_DOWN);                           // the microphones go round, both ways
+    d = qm_press(&r, &n, QM_KEY_RIGHT), CHECK(d.row == QM_DEVICE && d.value == 1);
+    d = qm_press(&r, &n, QM_KEY_LEFT), CHECK(d.row == QM_DEVICE && d.value == 2);
+    n.mic_at = 2, d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == QM_DEVICE && d.value == 0);
+    n.mics = 0, d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == -1);
     qm_press(&r, &n, QM_KEY_DOWN);
     CHECK(qm_press(&r, &n, QM_KEY_RIGHT).row == -1);         // the loudest
     d = qm_press(&r, &n, QM_KEY_LEFT), CHECK(d.row == QM_VOLUME && d.value == 3);
@@ -84,9 +89,9 @@ int main(void) {
     qm_press(&r, &n, QM_KEY_DOWN), qm_press(&r, &n, QM_KEY_DOWN), CHECK(r.at == QM_PEOPLE);
     n.race = 1, qm_press(&r, &n, QM_KEY_YES), CHECK(!r.people);
     n.race = 0, qm_press(&r, &n, QM_KEY_YES), CHECK(r.people);
-    for (int i = 0; i < 9; i++) qm_press(&r, &n, QM_KEY_DOWN);
-    CHECK(r.person == 6 && r.first == 2);
-    d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == QM_PEOPLE && d.value == 6);
+    for (int i = 0; i < 10; i++) qm_press(&r, &n, QM_KEY_DOWN);
+    CHECK(r.person == 7 && r.first == 2);
+    d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == QM_PEOPLE && d.value == 7);
     n.friends = 0, d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == -1 && r.person == 0);
     CHECK(!qm_press(&r, &n, QM_KEY_BACK).close && !r.people);
     CHECK(qm_press(&r, &n, QM_KEY_BACK).close && qm_press(&r, &n, QM_KEY_CLOSE).close);

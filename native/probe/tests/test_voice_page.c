@@ -266,10 +266,10 @@ int main(int argc, char **argv) {
     EXPECT_TEXT(g_text,
         "section \"Voice\"\n"
         "row_toggle voice.on \"Use voice in private rooms\" on\n"
-        "row_choice voice.in \"Microphone\" 3 [System default|Headset Mic|Webcam \"Mic\"|The saved device (not connected)]\n"
+        "row_choice voice.in \"Microphone\" 3 [Automatic|Headset Mic|Webcam \"Mic\"|The saved device (not connected)]\n"
         "row_range voice.in_gain \"Microphone volume\" 100 1..100 step 1 fmt \"%.0f %%\"\n"
         "row_choice voice.out \"Output\" 0 [System default|Speakers|Caf\xc3\xa9 Headphones]\n"
-        "row_range voice.out_gain \"Voice volume\" 100 1..100 step 1 fmt \"%.0f %%\"\n"
+        "row_range voice.out_gain \"Voice volume\" 100 0..100 step 1 fmt \"%.0f %%\"\n"
         "row_toggle voice.test \"Test microphone\" off\n"
         "row_action voice.chime \"Test output\" \"Play\"\n"
         "section \"Proximity and walkie-talkie\"\n"
@@ -453,7 +453,12 @@ int main(int argc, char **argv) {
     assert(!voice_player_is_off());
 
     // -- the camera rows: the switch, "show my camera", the device, the consent warning, the test page
+    // (the switch only lets the player see the others: their own camera waits for a press of its own)
     fake_ui_value_int("camera.on", 1);
+    build("options/voice", 0);
+    wait_setting("camera_view", "1");
+    wait_for("options/voice", "row_toggle camera.mine \"Show my camera\" off\n");
+    fake_ui_value_int("camera.mine", 1);
     build("options/voice", 0);
     wait_setting("camera", "1");
     wait_setting("camera_view", "1");
@@ -614,7 +619,7 @@ int main(int argc, char **argv) {
     // no friend room (a matchmade race): no voice here
     fv.room_id = 0;
     build("online/voice", 0);
-    assert(has("card voice.state \"No voice here\" \"Voice and the camera exist only in a private friend room (Online, Friends). A matchmade race or battle has none.\" icon=mic normal\n"));
+    assert(has("card voice.state \"No voice here\" \"Voice and the camera exist only in a private friend room (Online, Friends). In other races, voice starts by itself with a friend from OpenSmash Friends.\" icon=mic normal\n"));
     assert(!has("list_item vp.") && !has("row_toggle room.voice") && !has("row_toggle voice.prox"));
     fv.room_known = 0;
     build("online/voice", 0);
@@ -627,7 +632,7 @@ int main(int argc, char **argv) {
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     assert(build("options/voice", 1) >= 1);
     wait_for("options/voice", "text warn \"The voice library (mkwmp-voice) was not found next to the mod");
-    assert(has("row_choice voice.in \"Microphone\" 0 [System default]\n") && !has("voice.test"));
+    assert(has("row_choice voice.in \"Microphone\" 0 [Automatic]\n") && !has("voice.test"));
     build("online/voice", 1);
     wait_for("online/voice", "row_toggle room.voice");
     assert(has("row_toggle voice.prox") && has("row_toggle voice.radio_btn"));

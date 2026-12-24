@@ -11,8 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { VOLUMES = 5 };
-static const int kVolumes[VOLUMES] = {100, 80, 60, 40, 20};
+enum { VOLUMES = 6 };
+static const int kVolumes[VOLUMES] = {100, 80, 60, 40, 20, 0};
 
 int setmenu_volume_percent(int index) { return kVolumes[index < 0 ? 0 : index >= VOLUMES ? VOLUMES - 1 : index]; }
 int setmenu_volume_count(void) { return VOLUMES; }
@@ -180,7 +180,8 @@ _Static_assert(offsetof(Row, one) == 0x10 && offsetof(Row, chosen) == 0x14 && of
 static const char kFile[] = "Race";
 static const Pair kOnOff[2] = {{"9223", kFile}, {"9224", kFile}};   // the game's own On and Off
 static const Pair kOurs[TEXTS] = {{"mkwmp_voice", kFile}, {"mkwmp_volume", kFile}, {"mkwmp_v0", kFile},
-                                  {"mkwmp_v1", kFile}, {"mkwmp_v2", kFile}, {"mkwmp_v3", kFile}, {"mkwmp_v4", kFile}};
+                                  {"mkwmp_v1", kFile}, {"mkwmp_v2", kFile}, {"mkwmp_v3", kFile}, {"mkwmp_v4", kFile},
+                                  {"mkwmp_v5", kFile}};
 static const struct game_addrs *g_a;
 static uint64_t g_orig_open, g_orig_row, g_orig_close[2];
 static int g_shown_on, g_shown_volume;   // what the rows said when the page opened
@@ -260,7 +261,8 @@ static int texts_in(uint64_t file) {
     for (int i = 0; i < VOLUMES; i++) {
         int v = kVolumes[i], k = 0;
         if (v >= 100) volume[i][k++] = '1';
-        volume[i][k++] = (char)('0' + v / 10 % 10), volume[i][k++] = '0', volume[i][k++] = '%', volume[i][k] = 0;
+        if (v) volume[i][k++] = (char)('0' + v / 10 % 10);
+        volume[i][k++] = '0', volume[i][k++] = '%', volume[i][k] = 0;
         t[T_FIRST_VOLUME + i] = (SetmenuText){kOurs[T_FIRST_VOLUME + i].label, volume[i]};
     }
     if (!setmenu_msbt(in, n, count, t, TEXTS, out)) return 0;

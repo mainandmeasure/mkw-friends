@@ -104,6 +104,8 @@ QmDo qm_press(QmRows *r, const QmNow *now, int key) {
     else if (key == QM_KEY_LEFT || key == QM_KEY_RIGHT || key == QM_KEY_YES) {
         if (r->at == QM_PEOPLE) {
             if (key != QM_KEY_LEFT && !now->race) r->people = 1, r->person = r->first = 0;
+        } else if (r->at == QM_DEVICE) {
+            if (now->mics > 1) d.row = QM_DEVICE, d.value = (now->mic_at + (key == QM_KEY_LEFT ? now->mics - 1 : 1)) % now->mics;
         } else if (r->at == QM_VOLUME) {
             int v = clamp(now->volume + (key == QM_KEY_RIGHT) - (key == QM_KEY_LEFT), 0, now->volumes - 1);
             if (v != now->volume) d.row = QM_VOLUME, d.value = v;
@@ -122,6 +124,7 @@ QmDo qm_press(QmRows *r, const QmNow *now, int key) {
 #include "../ingame.h"
 #include "../log.h"
 #include "../online/appbridge.h"
+#include "../online/voicedev.h"
 #include "../plat.h"
 #include "../setmenu.h"
 #include "../voice.h"
@@ -171,6 +174,14 @@ static int follow(const AppbridgeView *v, const int *index, int n) {
     return same;
 }
 
+// That friend in the voice room here: 1, and *account is theirs.
+static int in_voice(const VoiceRoom *room, const AppFriend *f, uint64_t *account) {
+    *account = f->tag[0] ? voicedev_account_of(f->tag) : 0;
+    for (int i = 0; *account && room->running && i < room->n; i++)
+        if (!room->peer[i].self && room->peer[i].account == *account) return 1;
+    return 0;
+}
+
 static void now_of(QmNow *now, int friends) {
     int on, volume, funny, near_me;
     setmenu_voice_get(&on, &volume);
@@ -178,6 +189,7 @@ static void now_of(QmNow *now, int friends) {
     *now = (QmNow){.mic = on && !voice_mic_is_muted(), .volume = setmenu_volume_count() - 1 - setmenu_volume_index(volume),
                    .volumes = setmenu_volume_count(),
                    .funny = funny, .near_me = near_me, .race = racing(), .friends = friends};
+    now->mics = page_voice_quick_mics(&now->mic_at);
 }
 
 void quickmenu_view(QmView *o) {
@@ -195,6 +207,12 @@ void quickmenu_view(QmView *o) {
     now_of(&o->now, n);
     o->title = TR("quick.title", "Friends");
     o->label[QM_MIC] = TR("quick.mic", "My Mic");
+    o->label[QM_DEVICE] = TR("voice.microphone", "Microphone");
+    if (o->now.mics) page_voice_mic_name(o->now.mic_at, o->mic, sizeof o->mic);
+    else snprintf(o->mic, sizeof o->mic, "%s", TR("quick.no_mic", "none found"));
+    static VoiceRoom room;
+    voicedev_room(&room);
+    o->level = room.running && o->now.mic && !room.listen_only ? voicedev_test_level() : -1;
     o->label[QM_VOLUME] = TR("voice.menu_volume", "Friends' Volume");
     o->label[QM_FUNNY] = TR("quick.funny", "Funny Voices");
     o->label[QM_HEAR] = TR("quick.hear", "Hear Friends");
@@ -213,8 +231,19 @@ void quickmenu_view(QmView *o) {
     o->rows = g_rows;
     for (int i = 0; i < n; i++) {
         const AppFriend *f = &v.friends[index[i]];
+        uint64_t account;
+        const int chosen = g_rows.people && g_rows.person == i, asked = !strcmp(v.asked, f->id) ? v.said : APPBRIDGE_NONE;
+        o->friends[i].here = in_voice(&room, f, &account);
+        o->friends[i].muted = o->friends[i].here && voicedev_is_muted(account);
         snprintf(o->friends[i].name, sizeof o->friends[i].name, "%s", f->name);
-        const char *line = was_sent(f->id) ? TR("quick.invited", "Invited!")
+        if (chosen && f->room && !v.in_room) o->foot_people = TR("quick.join", "To join: Online Play, Friends");
+        const char *line = o->friends[i].muted ? chosen ? TR("quick.unmute", "Muted. A: hear them") : TR("voice.muted", "Muted")
+                         : o->friends[i].here ? chosen ? TR("quick.mute", "Here with you. A: mute") : TR("quick.here", "Here with you")
+                         : asked == APPBRIDGE_ASKING ? TR("invite.asking", "Inviting...")
+                         : asked == APPBRIDGE_NOANSWER ? TR("invite.noanswer", "No answer. Try again.")
+                         : asked == APPBRIDGE_OLD ? TR("invite.old", "Needs a newer Friends app")
+                         : asked == APPBRIDGE_REFUSED ? TR("invite.refused", "Not possible now")
+                         : was_sent(f->id) ? TR("quick.invited", "Invited!")
                          : f->room ? TR("invite.in_room", "In a private room")
                          : v.in_room && g_rows.people && g_rows.person == i ? TR("quick.press", "Press A to invite")
                          : f->kart ? TR("invite.in_kart", "Playing now") : TR("quick.is_online", "Online");
@@ -230,10 +259,22 @@ static void act(const QmDo *d, const AppbridgeView *v, const int *index) {
         if (d->value && !on) setmenu_voice_set(SETMENU_VOICE, 1, volume);
         voice_mic_mute(!d->value);
     } else if (d->row == QM_VOLUME) setmenu_voice_set(SETMENU_VOLUME, 1, setmenu_volume_percent(setmenu_volume_count() - 1 - d->value));
+    else if (d->row == QM_DEVICE) page_voice_quick_mic(d->value);
     else if (d->row == QM_FUNNY) page_voice_quick_set(d->value, -1);
     else if (d->row == QM_HEAR) page_voice_quick_set(-1, d->value);
-    else if (d->row == QM_PEOPLE && v->in_room) {
-        const char *id = v->friends[index[d->value]].id;
+    else if (d->row == QM_PEOPLE) {
+        const AppFriend *f = &v->friends[index[d->value]];
+        const char *id = f->id;
+        static VoiceRoom room;   // under g_lock
+        uint64_t account;
+        voicedev_room(&room);
+        if (in_voice(&room, f, &account)) {
+            voicedev_mute(account, f->name, !voicedev_is_muted(account));
+            return;
+        }
+        if (!v->in_room) return;
+        int failed = !strcmp(v->asked, id) && (v->said == APPBRIDGE_NOANSWER || v->said == APPBRIDGE_REFUSED || v->said == APPBRIDGE_OLD);
+        if (failed && was_sent(id)) { appbridge_invite(id); return; }
         if (!was_sent(id) && appbridge_invite(id)) snprintf(g_sent[g_nsent++ % 8], sizeof g_sent[0], "%s", id);
         if (g_nsent > 8) g_nsent = 8;
     }
@@ -252,6 +293,7 @@ static void quickmenu_filter(MkwPad *pad) {
     if (g_gate.open && !was) {
         memset(&g_rows, 0, sizeof g_rows);
         g_nsent = 0;
+        voicedev_refresh();                         // which microphones there are now
         g_teach_until = 0;
         if (!g_taught) g_taught = 1, g_api->setting_set("quick_taught", "1");
         mkwmp_log("quick menu: open%s", racing() ? " (in a race)" : "");

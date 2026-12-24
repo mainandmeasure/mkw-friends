@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
-// The quick menu: Start (+) held for two seconds opens five rows, the same everywhere in the game: My Mic, Friends'
-// Volume, Funny Voices, Hear Friends, Play Together. Up and down choose, left and right change, Start closes. It works
+// The quick menu: Start (+) held for two seconds opens six rows, the same everywhere in the game: My Mic, which
+// microphone, Friends' Volume, Funny Voices, Hear Friends, Play Together. Up and down choose, left and right change, Start closes. It works
 // on the pad before the game reads it (plugin API 4 input_filter), so nothing of it reaches the game or the network
 // play; a short Start is given to the game on its release. In an online race the kart stays the player's: only the
 // D-pad and Start are the menu's then. The drawing is ingame/quick.cpp's (plugin API 5). Native mode only.
@@ -14,8 +14,8 @@
 extern "C" {
 #endif
 
-enum { QM_MIC, QM_VOLUME, QM_FUNNY, QM_HEAR, QM_PEOPLE, QM_ROWS };
-enum { QM_HOLD_MS = 2000, QM_SHOW_MS = 400, QM_REPLAY_MS = 60, QM_SEEN = 5, QM_FRIENDS = 24 };
+enum { QM_MIC, QM_DEVICE, QM_VOLUME, QM_FUNNY, QM_HEAR, QM_PEOPLE, QM_ROWS };
+enum { QM_HOLD_MS = 2000, QM_SHOW_MS = 400, QM_REPLAY_MS = 60, QM_SEEN = 6, QM_FRIENDS = 24 };
 enum { QM_KEY_NONE, QM_KEY_UP, QM_KEY_DOWN, QM_KEY_LEFT, QM_KEY_RIGHT, QM_KEY_YES, QM_KEY_BACK, QM_KEY_CLOSE };
 
 // ---- pure, for the tests (tests/test_quickmenu.c)
@@ -40,18 +40,18 @@ typedef struct QmRows {
 } QmRows;
 typedef struct QmDo {            // what a key asks for
     int row;                     // QM_*, -1 none
-    int value;                   // on / the volume's step / the friend's number
+    int value;                   // on / the microphone / the volume's step / the friend's number
     int close;
 } QmDo;
 typedef struct QmNow {
-    int mic, volume, volumes, funny, near_me, race, friends;
+    int mic, volume, volumes, funny, near_me, race, friends, mics, mic_at;   // mics: with "by itself"; 0: there is none
 } QmNow;
 QmDo qm_press(QmRows *r, const QmNow *now, int key);
 
 // ---- what the drawing shows (any thread: a copy)
 typedef struct QmFriend {
     char name[97], line[64];
-    int here;
+    int here, muted;             // in this voice room; not heard by this player
 } QmFriend;
 typedef struct QmView {
     int open, held, teach;       // held: ms
@@ -59,7 +59,8 @@ typedef struct QmView {
     QmNow now;
     QmFriend friends[QM_FRIENDS];
     const char *title, *label[QM_ROWS], *who, *near_me, *always, *later, *nobody, *foot, *foot_race, *foot_people, *on, *off, *hint;
-    char who_text[64];
+    char who_text[64], mic[144];
+    int level;                   // 0..100: how loud the microphone is, -1: it is closed
 } QmView;
 void quickmenu_view(QmView *out);
 

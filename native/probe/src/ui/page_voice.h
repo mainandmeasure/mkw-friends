@@ -29,6 +29,10 @@ void page_voice_set_mirror(int on);
 // The quick menu's two switches (quickmenu.c): funny voices, and friends heard by how near they are. Any thread; -1: as it is.
 void page_voice_quick_get(int *funny, int *near_only);
 void page_voice_quick_set(int funny, int near_only);
+// The microphones there: "by itself" (0) and the list; 0 when there is none. *at: which one is used. Then a name, a choice.
+int page_voice_quick_mics(int *at);
+void page_voice_mic_name(int i, char *out, size_t cap);
+void page_voice_quick_mic(int i);
 
 // Registers the sidebar entry options/voice (replacing the placeholder: same id), the Online tab's entry online/voice
 // (replacing page_online.c's, so call this after mkwmp_page_online_register) and the page "camera-test"

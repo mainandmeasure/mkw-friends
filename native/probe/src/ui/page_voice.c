@@ -46,7 +46,7 @@ static const struct {
     .reading = K("voice.reading", "Reading..."),
     .voice_title = K("voice.voice_title", "Voice"),
     .voice_on = K("voice.voice_on", "Use voice in private rooms"),
-    .voice_on_desc = K("voice.voice_on_desc", "Talk to the friends in a private room. Voice exists only there: a matchmade race has none."),
+    .voice_on_desc = K("voice.voice_on_desc", "Talk to the friends in a private room. In other races, only friends from OpenSmash Friends hear you."),
     .no_lib = K("voice.no_lib", "The voice library (mkwmp-voice) was not found next to the mod: no device lists and no tests. What you change here is still saved."),
     .old_lib = K("voice.old_lib", "This voice library has no tests: update the mod."),
     .microphone = K("voice.microphone", "Microphone"),
@@ -105,7 +105,7 @@ static const struct {
     .room_start = K("voice.room_start", "Voice chat runs in a private friend room while you play. Choose the devices and the volumes in Mods > MKWRecompMP > Options > Voice & Camera."),
     .room_start_text = K("voice.room_start_text", "Who is talking, and the players you muted, show here during a game."),
     .no_room = K("voice.no_room", "No voice here"),
-    .no_room_text = K("voice.no_room_text", "Voice and the camera exist only in a private friend room (Online, Friends). A matchmade race or battle has none."),
+    .no_room_text = K("voice.no_room_text", "Voice and the camera exist only in a private friend room (Online, Friends). In other races, voice starts by itself with a friend from OpenSmash Friends."),
     .race = K("voice.race", "Voice with friends"),
     .race_text = K("voice.race_text", "With a friend from OpenSmash Friends in your race, voice starts by itself. Only friends hear you."),
     .in_room = K("voice.in_room", "In a friend room"),
@@ -149,7 +149,8 @@ static int gain_of(const char *key) {
     char v[16] = "";
     if (!online_core_setting_get(key, v, sizeof v) || !v[0]) return 100;
     int g = atoi(v);
-    return g < 1 ? 1 : g > 100 ? 100 : g;
+    int least = strcmp(key, "voice_out_gain") ? 1 : 0;   // (friends can be silent, a microphone has its own switch)
+    return g < least ? least : g > 100 ? 100 : g;
 }
 
 static void job_read(void *arg) {
@@ -302,6 +303,56 @@ void page_voice_quick_set(int funny, int near_only) {
     online_core_post(job_quick, (void *)(intptr_t)mask);
 }
 
+// The quick menu's microphones: 0 is "by itself", then the list. A saved one that is not plugged in counts as 0: that
+// is what the library does then.
+static char g_input[VOICEDEV_ID];   // under g_lock: what the quick menu chose, until it is written
+static int g_input_set;
+int page_voice_quick_mics(int *at) {
+    char id[VOICEDEV_ID] = "";
+    plat_lock(&g_lock);
+    int mine = g_input_set || V.loaded || g_dirty;
+    snprintf(id, sizeof id, "%s", g_input_set ? g_input : V.input);
+    plat_unlock(&g_lock);
+    if (!mine && !online_core_setting_get("voice_input", id, sizeof id)) id[0] = 0;
+    VoiceDevice d;
+    int n = 0;
+    *at = 0;
+    while (voicedev_device(1, n, &d)) if (n++, id[0] && !strcmp(d.id, id)) *at = n;
+    return n ? n + 1 : 0;
+}
+// "Shure MV6", not "Microphone (2- Shure MV6)". "By itself" says which one that is: the library lists that one first.
+void page_voice_mic_name(int i, char *out, size_t cap) {
+    VoiceDevice d;
+    if (i < 1) {
+        char name[VOICEDEV_NAME] = "";
+        if (voicedev_device(1, 0, &d)) page_voice_mic_name(1, name, sizeof name);
+        snprintf(out, cap, "%s%s%s", TR("quick.auto", "Automatic"), name[0] ? ": " : "", name);
+        return;
+    }
+    if (!voicedev_device(1, i - 1, &d)) { snprintf(out, cap, "%s", TR("quick.auto", "Automatic")); return; }
+    char *from = strchr(d.name, '('), *to = strrchr(d.name, ')');
+    if (from && to && to > from + 1) *to = 0, from++; else from = d.name;
+    if (from[0] >= '0' && from[0] <= '9') { char *dash = strstr(from, "- "); if (dash && dash - from < 3) from = dash + 2; }
+    snprintf(out, cap, "%s", from);
+}
+static void job_input(void *arg) {
+    job_read(arg);
+    plat_lock(&g_lock);
+    int set = g_input_set;
+    if (set) memcpy(V.input, g_input, sizeof V.input), g_input_set = 0;
+    plat_unlock(&g_lock);
+    if (set) changed(W_INPUT);
+}
+void page_voice_quick_mic(int i) {
+    VoiceDevice d = {0};
+    if (i > 0 && !voicedev_device(1, i - 1, &d)) return;
+    plat_lock(&g_lock);
+    snprintf(g_input, sizeof g_input, "%s", d.id);
+    g_input_set = 1;
+    plat_unlock(&g_lock);
+    online_core_post(job_input, NULL);
+}
+
 void page_voice_settings_read(void) { online_core_post(job_read, NULL); }
 
 void page_voice_set_mirror(int on) {
@@ -386,7 +437,7 @@ static void voice_rows(const MkwUiBuilder *b, const VoiceUiSettings *s, const Vo
         if (voicedev_device(0, i, &out[n_out])) n_out++;
     if (v->lib == VOICEDEV_LIB_MISSING) b->text(b, MKW_UI_TONE_WARN, kText.no_lib);
     char picked[VOICEDEV_ID];
-    if (choice_row(b, "voice.in", kText.microphone, kText.microphone_desc, kText.default_device, in, n_in, v->listed, s->input,
+    if (choice_row(b, "voice.in", kText.microphone, kText.microphone_desc, TR("quick.auto", "Automatic"), in, n_in, v->listed, s->input,
                    picked, sizeof picked)) {
         plat_lock(&g_lock);
         snprintf(V.input, sizeof V.input, "%s", picked);
@@ -408,9 +459,9 @@ static void voice_rows(const MkwUiBuilder *b, const VoiceUiSettings *s, const Vo
         changed(W_OUTPUT);
     }
     gain = s->out_gain;
-    if (b->row_range(b, "voice.out_gain", kText.out_gain, kText.out_gain_desc, 1, 100, 1, "%.0f %%", &gain)) {
+    if (b->row_range(b, "voice.out_gain", kText.out_gain, kText.out_gain_desc, 0, 100, 1, "%.0f %%", &gain)) {
         plat_lock(&g_lock);
-        V.out_gain = gain < 1 ? 1 : gain > 100 ? 100 : (int)(gain + 0.5);
+        V.out_gain = gain < 0 ? 0 : gain > 100 ? 100 : (int)(gain + 0.5);
         plat_unlock(&g_lock);
         changed(W_OUT_GAIN);
     }
@@ -488,7 +539,7 @@ static void camera_rows(const MkwUiBuilder *b, const VoiceUiSettings *s) {
     int on = s->camera || s->view;
     if (b->row_toggle(b, "camera.on", kText.camera_on, kText.camera_on_desc, &on)) {
         plat_lock(&g_lock);
-        V.camera = on, V.view = on;
+        V.camera = 0, V.view = on;   // (their own camera is a switch of its own, below)
         plat_unlock(&g_lock);
         changed(W_CAMERA);
     }

@@ -274,7 +274,7 @@
  "voice.no_mic": "找不到麥克風。請接上一支，或選擇其他麥克風。",
  "voice.no_mic_peer": "沒有麥克風",
  "voice.no_room": "這裡沒有語音",
- "voice.no_room_text": "語音和攝影機只在私人好友房間中提供（線上、好友）。配對的比賽或對戰中沒有。",
+ "voice.no_room_text": "語音和攝影機可在好友私人房間中使用（線上、好友）。在其他比賽中，有 OpenSmash Friends 好友時語音會自動開始。",
  "voice.race": "好友語音",
  "voice.race_text": "OpenSmash Friends 的好友與你同場比賽時，語音會自動開始。只有好友能聽到你。",
  "voice.nobody": "房間裡還沒有其他人。",
@@ -290,7 +290,7 @@
  "voice.talking": "正在說話",
  "voice.test_mic_desc": "顯示麥克風的音量大小。不會傳送任何內容。",
  "voice.unknown_player": "未知的玩家",
- "voice.voice_on_desc": "在私人房間和好友通話。語音只在那裡提供：配對比賽中沒有語音。",
+ "voice.voice_on_desc": "與私人房間裡的好友交談。在其他比賽中，只有 OpenSmash Friends 的好友能聽到你。",
  "voice.you": "%s（你）",
  "updates.need_title": "更新後才能線上遊玩",
  "updates.need_text": "線上遊玩需要最新版本的 MKWRecompMP。請在下方更新，然後重新啟動遊戲。離線遊玩不受影響。",
@@ -313,5 +313,11 @@
  "quick.none": "沒有人在線上",
  "quick.invited": "已邀請！",
  "quick.press": "按 A 邀請",
- "quick.is_online": "線上"
+ "quick.is_online": "線上",
+ "quick.auto": "自動",
+ "quick.no_mic": "找不到",
+ "quick.mute": "在這裡。A：靜音",
+ "quick.unmute": "已靜音。A：重新收聽",
+ "quick.here": "在這裡",
+ "quick.join": "加入：線上遊戲、好友"
 }

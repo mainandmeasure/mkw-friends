@@ -272,8 +272,8 @@ static int shown(void) { return (int)r32(g_window + 0x7e0); }
 int main(int argc, char **argv) {
     assert(argc > 2 && (!strcmp(argv[1], "host") || !strcmp(argv[1], "plugin")));
     g_plugin = !strcmp(argv[1], "plugin");
-    for (int i = 0; i <= 100; i++) assert(abs(setmenu_volume_percent(setmenu_volume_index(i)) - i) <= (i < 20 ? 20 : 10));
-    assert(setmenu_volume_percent(-1) == 100 && setmenu_volume_percent(99) == 20);
+    for (int i = 0; i <= 100; i++) assert(abs(setmenu_volume_percent(setmenu_volume_index(i)) - i) <= 10);
+    assert(setmenu_volume_percent(-1) == 100 && setmenu_volume_percent(99) == 0);
     test_files(argc - 3, argv + 3);
     plat_set_home(argv[2]);
     log_init();
@@ -309,7 +309,7 @@ int main(int argc, char **argv) {
     assert(shown() == 7);
     row(0), assert(!strcmp(g_row_name, "game"));
     row(5), assert(!strcmp(g_row_name, "Voice Chat") && g_row_n == 2 && g_row_chosen == 0 && !strcmp(g_row_option[0], "On") && !strcmp(g_row_option[1], "Off"));
-    row(6), assert(!strcmp(g_row_name, "Friends' Volume") && g_row_n == 5 && g_row_chosen == 0 && !strcmp(g_row_option[0], "100%") && !strcmp(g_row_option[4], "20%") && g_enabled == 2);
+    row(6), assert(!strcmp(g_row_name, "Friends' Volume") && g_row_n == 6 && g_row_chosen == 0 && !strcmp(g_row_option[0], "100%") && !strcmp(g_row_option[4], "20%") && !strcmp(g_row_option[5], "0%") && g_enabled == 2);
     slot(2, 0, 0);
     assert(!g_saved);                                  // nothing touched, nothing written
     fill(5, 14), page_open(), g_shown[5].u.e.value = 1, slot(2, 0, 0);

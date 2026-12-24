@@ -273,7 +273,7 @@
  "voice.no_mic": "Kein Mikrofon gefunden. Schließe eines an oder wähle ein anderes.",
  "voice.no_mic_peer": "Kein Mikrofon",
  "voice.no_room": "Kein Sprachchat hier",
- "voice.no_room_text": "Sprachchat und Kamera gibt es nur in einem privaten Freundesraum (Online, Freunde). In einem öffentlichen Rennen oder einer öffentlichen Schlacht gibt es beides nicht.",
+ "voice.no_room_text": "Sprache und Kamera gibt es in einem privaten Freundesraum (Online, Freunde). In anderen Rennen startet die Sprache von selbst mit einem Freund aus OpenSmash Friends.",
  "voice.race": "Sprachchat mit Freunden",
  "voice.race_text": "Ist ein Freund aus OpenSmash Friends im selben Rennen, startet der Sprachchat von selbst. Nur Freunde hören dich.",
  "voice.nobody": "Noch ist niemand sonst im Raum.",
@@ -289,7 +289,7 @@
  "voice.talking": "Spricht",
  "voice.test_mic_desc": "Zeigt, wie laut dein Mikrofon ist. Es wird nichts gesendet.",
  "voice.unknown_player": "Unbekannter Spieler",
- "voice.voice_on_desc": "Sprich mit deinen Freunden in einem privaten Raum. Sprachchat gibt es nur dort: In einem öffentlichen Rennen gibt es keinen.",
+ "voice.voice_on_desc": "Sprich mit den Freunden in einem privaten Raum. In anderen Rennen hören dich nur Freunde aus OpenSmash Friends.",
  "voice.you": "%s (du)",
  "updates.need_title": "Aktualisieren, um online zu spielen",
  "updates.need_text": "Du brauchst die neueste Version von MKWRecompMP, um online zu spielen. Aktualisiere unten und starte das Spiel dann neu. Offline spielen geht weiterhin.",
@@ -312,5 +312,11 @@
  "quick.none": "niemand online",
  "quick.invited": "Eingeladen!",
  "quick.press": "A drücken zum Einladen",
- "quick.is_online": "Online"
+ "quick.is_online": "Online",
+ "quick.auto": "Automatisch",
+ "quick.no_mic": "keins gefunden",
+ "quick.mute": "Hier bei dir. A: stumm",
+ "quick.unmute": "Stumm. A: wieder hören",
+ "quick.here": "Hier bei dir",
+ "quick.join": "Mitmachen: Online spielen, Freunde"
 }

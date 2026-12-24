@@ -443,11 +443,11 @@ static void setting(const char *key, const char *fallback, char *out, size_t cap
         if (*q == '"' || *q == '\\' || (unsigned char)*q < 0x20) *q = ' ';
 }
 
-static int gain(const char *key) {
+static int gain(const char *key, int least) {
     char v[16];
     setting(key, "100", v, sizeof v);
     int g = atoi(v);
-    return g < 1 ? 1 : g > 100 ? 100 : g;
+    return g < least ? least : g > 100 ? 100 : g;
 }
 
 static int voice_get(char *buf, size_t cap, const char **body) {
@@ -458,7 +458,7 @@ static int voice_get(char *buf, size_t cap, const char **body) {
     setting("voice_output", "", output, sizeof output);
     size_t n = (size_t)snprintf(buf, cap, "{\"enabled\":%s,\"input\":\"%s\",\"output\":\"%s\",\"inputGain\":%d,"
                                           "\"outputGain\":%d,\"mutes\":[", strcmp(on, "0") ? "true" : "false", input,
-                                output, gain("voice_in_gain"), gain("voice_out_gain"));
+                                output, gain("voice_in_gain", 1), gain("voice_out_gain", 0));
     for (int i = 0; i < g_nmutes && n + 80 < cap; i++)
         n += (size_t)snprintf(buf + n, cap - n, "%s{\"account\":\"%llu\",\"name\":\"%s\"}", i ? "," : "",
                               g_mutes[i].account, g_mutes[i].name);

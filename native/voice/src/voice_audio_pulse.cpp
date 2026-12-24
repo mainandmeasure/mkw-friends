@@ -750,6 +750,7 @@ std::vector<Device> ListDevices(bool capture) {
                     const bool ok = conn.Open(error) &&
                         (capture ? CaptureCandidates(conn, list, default_index, nullptr) : conn.GetSinks(sinks));
                     if (ok && !capture) list = RenderCandidates(sinks);
+                    if (ok && capture) list = devices::InOrder(list, default_index);
                     if (ok)
                         for (const devices::Choice &c : devices::Choices(list, capture)) result.push_back({Utf8(c.id), Utf8(c.name)});
                 } catch (...) {

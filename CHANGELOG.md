@@ -4,10 +4,13 @@ What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP
 
 ## 2.0.21+friends.4 — 2026-12-24
 
-- **Hold Start (+) for two seconds, anywhere in the game:** My Mic, Friends' Volume, Funny Voices, Hear Friends and Play Together. A short press still pauses. In an online race you keep driving: the menu uses only the D-pad.
+- **Hold Start (+) for two seconds, anywhere in the game:** My Mic, Microphone (choose which one), Friends' Volume, Funny Voices, Hear Friends and Play Together. A short press still pauses. In an online race you keep driving: the menu uses only the D-pad.
 - **Voice Chat and Friends' Volume are in the game's own Settings** too.
 - **Friends from OpenSmash Friends become friends here by themselves**, and friends who meet in a matchmade race talk by themselves. New, tested on one PC only.
-- **The right microphone by itself:** one that delivers nothing, or a remote-play one, comes last.
+- **The right microphone by itself:** one that delivers nothing, or a remote-play one, comes last. "Automatic" says which one it is, and in a voice room a bar moves when you talk.
+- **Mute one friend** who is in your voice room: Play Together, then A. Friends' Volume goes down to silent.
+- **An invite says what happened:** no answer, a Friends app that is too old, or on its way.
+- **Your camera never turns on by itself:** "Use camera in private rooms" only shows the others; "Show my camera" is a press of its own.
 - Much quieter notices.
 - All of it needs OpenSmash Friends 3.6.0 or newer on both PCs.
 

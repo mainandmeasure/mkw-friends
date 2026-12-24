@@ -78,7 +78,7 @@ int voice_parse_settings(int http_status, const char *body, VoiceSettings *out) 
     string_at(field(body, "input"), out->input, sizeof out->input);
     string_at(field(body, "output"), out->output, sizeof out->output);
     out->input_gain = int_field(body, "inputGain", 100, 1, 100);
-    out->output_gain = int_field(body, "outputGain", 100, 1, 100);
+    out->output_gain = int_field(body, "outputGain", 100, 0, 100);
     p = field(body, "mutes");
     if (p && *p == '[') {
         const char *end = strchr(p, ']');

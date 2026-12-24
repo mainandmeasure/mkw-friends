@@ -8,6 +8,7 @@
 // system default are here too. Pure (no COM), so the private tests check it with a fake device list.
 #pragma once
 
+#include <algorithm>
 #include <cwctype>
 #include <string>
 #include <vector>
@@ -175,6 +176,20 @@ inline int PickWorking(const std::vector<Candidate> &list, int default_index, co
         if (best < 0 || rank < best_rank) best = static_cast<int>(i), best_rank = rank;
     }
     return best;
+}
+
+// The microphones in the order PickWorking tries them, for the lists the player sees: the first is the one "by itself"
+// opens, the remote ones come last.
+inline std::vector<Candidate> InOrder(const std::vector<Candidate> &list, int default_index) {
+    std::vector<Candidate> out;
+    std::vector<std::wstring> had;
+    for (size_t n = 0; n < list.size(); n++) {
+        const int i = PickWorking(list, default_index, L"", had);
+        if (i < 0 || std::find(had.begin(), had.end(), list[i].id) != had.end()) break;
+        had.push_back(list[i].id);
+        out.push_back(list[i]);
+    }
+    return out;
 }
 
 } // namespace fi::audio::devices

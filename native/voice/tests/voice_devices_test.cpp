@@ -24,6 +24,11 @@ int main() {
     CHECK(PickWorking(pc, 1, L"e", {}) == 2);            // not a microphone
     CHECK(PickWorking(pc, -1, L"gone", {}) == 2);
     CHECK(PickWorking({{L"b", L"Microphone (Parsec Virtual Audio)"}}, 0, L"", {}) == 0);
+    // the lists: the one it opens by itself first, the remote ones last, each once, no Stereo Mix
+    const std::vector<Candidate> shown = InOrder(pc, 1);
+    CHECK(shown.size() == pc.size() - 1 && shown[0].id == pc[2].id);
+    CHECK(IsRemote(shown[shown.size() - 1]) && IsRemote(shown[shown.size() - 2]) && !IsRemote(shown[shown.size() - 3]));
+    CHECK(InOrder({}, -1).empty());
     CHECK(PickWorking({{L"e", L"Stereo Mix (Card)"}}, 0, L"", {}) == -1);
     CHECK(PickWorking({}, -1, L"", {}) == -1);
     std::printf(g_bad ? "voice devices: %d FAILED\n" : "voice devices: all passed\n", g_bad);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
-// The quick menu's drawing (../quickmenu.h): one small panel at the left with five big rows, a bar while Start is held,
+// The quick menu's drawing (../quickmenu.h): one small panel at the left with six big rows, a bar while Start is held,
 // and the hint shown once. It only shows what quickmenu_view says; units are of a picture 1080 lines high.
 #include "internal.h"
 #include "kit.h"
@@ -77,7 +77,7 @@ bool DrawQuick(float width, float height, float dt) {
     const bool people = q.rows.people != 0;
     p.Text(people ? q.label[QM_PEOPLE] : q.title, kPadding + 8, kHead / 2 + 4, 42, kText, Weight::SemiBold);
 
-    static const char *const icons[QM_ROWS] = {"mic", "volume", "smile", "headset", "friends"};
+    static const char *const icons[QM_ROWS] = {"mic", "settings", "volume", "smile", "headset", "friends"};
     const float right = kWide - kPadding - 16;
     for (int i = 0; i < QM_ROWS; ++i) {
         const float top = kHead + static_cast<float>(i) * kStep, mid = top + kRowHigh / 2;
@@ -97,6 +97,12 @@ bool DrawQuick(float width, float height, float dt) {
             p.Text(q.friends[f].line, left, mid + 20, 24, soft, Weight::SemiBold, right - left);
             continue;
         }
+        if (i == QM_DEVICE) {
+            p.Text(q.label[i], left, mid - 17, 34, ink, Weight::SemiBold);
+            p.Text(q.mic, left, mid + 20, 24, soft, Weight::SemiBold, right - 44 - left);
+            if (q.now.mics > 1) DrawIcon(dl, "chevronRight", p.At(right - 36, mid - 18), 36 * s, Col(ink, p.alpha), 2.4f);
+            continue;
+        }
         if (i == QM_PEOPLE) {
             p.Text(q.label[i], left, mid - 17, 34, ink, Weight::SemiBold);
             p.Text(q.now.race ? q.later : q.who_text, left, mid + 20, 24, soft, Weight::SemiBold);
@@ -105,7 +111,7 @@ bool DrawQuick(float width, float height, float dt) {
         }
         p.Text(q.label[i], left, mid, 34, ink, Weight::SemiBold, 340);
         if (i == QM_VOLUME) {
-            for (int b = 0; b < q.now.volumes; ++b) {
+            for (int b = 1; b < q.now.volumes; ++b) {
                 const float x = right - static_cast<float>(q.now.volumes - b) * 26 + 8, tall = 18 + 7 * static_cast<float>(b);
                 p.Box(x, mid + 22 - tall, x + 18, mid + 22, b <= q.now.volume ? (picked ? kInk : kGood) : (picked ? 0x50141824 : kIdle), 5);
             }
@@ -114,6 +120,14 @@ bool DrawQuick(float width, float height, float dt) {
             const float w = p.Wide(word, 30, Weight::SemiBold);
             p.Text(word, right - w, mid, 30, ink, Weight::SemiBold);
         } else {
+            if (i == QM_MIC && q.now.mic && q.level >= 0) { // it moves when the player talks
+                static float loud;
+                loud = std::max(static_cast<float>(q.level), loud - dt * 160);
+                for (int b = 0; b < 5; ++b) {
+                    const float x = right - 200 + static_cast<float>(b) * 18, tall = 14 + 6 * static_cast<float>(b);
+                    p.Box(x, mid - tall / 2, x + 11, mid + tall / 2, loud > 3 + 14 * static_cast<float>(b) ? (picked ? kInk : kGood) : (picked ? 0x50141824 : kIdle), 4);
+                }
+            }
             Switch(p, right, mid, i == QM_MIC ? q.now.mic : q.now.funny);
         }
     }

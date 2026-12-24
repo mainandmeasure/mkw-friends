@@ -275,7 +275,7 @@
  "voice.no_mic": "マイクが見つかりません。マイクを接続するか、別のマイクを選んでください。",
  "voice.no_mic_peer": "マイクなし",
  "voice.no_room": "ここではボイスを使えません",
- "voice.no_room_text": "ボイスとカメラが使えるのは、フレンドとのプライベートルーム（オンライン、フレンド）だけです。マッチングで参加するレースやバトルでは使えません。",
+ "voice.no_room_text": "ボイスとカメラはフレンドのプライベートルームで使えます（オンライン、フレンド）。ほかのレースでは、OpenSmash Friendsのフレンドがいるとボイスが自動で始まります。",
  "voice.race": "フレンドとのボイス",
  "voice.race_text": "OpenSmash Friendsのフレンドと同じレースになると、ボイスが自動で始まります。声が聞こえるのはフレンドだけです。",
  "voice.nobody": "ルームにはまだほかに誰もいません。",
@@ -291,7 +291,7 @@
  "voice.talking": "発言中",
  "voice.test_mic_desc": "マイクの音の大きさを表示します。どこにも送信されません。",
  "voice.unknown_player": "不明なプレイヤー",
- "voice.voice_on_desc": "プライベートルームでフレンドと話せます。ボイスが使えるのはそこだけで、マッチングで参加するレースでは使えません。",
+ "voice.voice_on_desc": "プライベートルームのフレンドと話せます。ほかのレースでは、OpenSmash Friendsのフレンドにだけ声が届きます。",
  "voice.you": "%s（あなた）",
  "updates.need_title": "オンラインで遊ぶにはアップデート",
  "updates.need_text": "オンラインで遊ぶには最新版の MKWRecompMP が必要です。下でアップデートしてから、ゲームを起動し直してください。オフラインではそのまま遊べます。",
@@ -314,5 +314,11 @@
  "quick.none": "だれもいません",
  "quick.invited": "招待しました!",
  "quick.press": "Aボタンで招待",
- "quick.is_online": "オンライン"
+ "quick.is_online": "オンライン",
+ "quick.auto": "自動",
+ "quick.no_mic": "見つかりません",
+ "quick.mute": "ここにいます。A：ミュート",
+ "quick.unmute": "ミュート中。A：また聞く",
+ "quick.here": "ここにいます",
+ "quick.join": "参加：オンラインプレイ、フレンド"
 }

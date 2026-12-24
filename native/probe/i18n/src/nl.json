@@ -273,7 +273,7 @@
  "voice.no_mic": "Er is geen microfoon gevonden. Sluit er een aan of kies een andere.",
  "voice.no_mic_peer": "Geen microfoon",
  "voice.no_room": "Geen spraak hier",
- "voice.no_room_text": "Spraak en de camera zijn er alleen in een privékamer met vrienden (Online, Vrienden). Een race of gevecht via matchmaking heeft geen van beide.",
+ "voice.no_room_text": "Spraak en camera zijn er in een privékamer met vrienden (Online, Vrienden). In andere races start spraak vanzelf met een vriend uit OpenSmash Friends.",
  "voice.race": "Spraak met vrienden",
  "voice.race_text": "Zit een vriend van OpenSmash Friends in je race, dan start de spraak vanzelf. Alleen vrienden horen je.",
  "voice.nobody": "Er is nog niemand anders in de kamer.",
@@ -289,7 +289,7 @@
  "voice.talking": "Praat",
  "voice.test_mic_desc": "Toont hoe luid je microfoon is. Er wordt niets verstuurd.",
  "voice.unknown_player": "Onbekende speler",
- "voice.voice_on_desc": "Praat met je vrienden in een privékamer. Spraak is er alleen daar: een race via matchmaking heeft geen spraak.",
+ "voice.voice_on_desc": "Praat met de vrienden in een privékamer. In andere races horen alleen vrienden uit OpenSmash Friends je.",
  "voice.you": "%s (jij)",
  "updates.need_title": "Update om online te spelen",
  "updates.need_text": "Je hebt de nieuwste versie van MKWRecompMP nodig om online te spelen. Update hieronder en start het spel daarna opnieuw. Offline spelen kan nog steeds.",
@@ -312,5 +312,11 @@
  "quick.none": "niemand online",
  "quick.invited": "Uitgenodigd!",
  "quick.press": "Druk op A om uit te nodigen",
- "quick.is_online": "Online"
+ "quick.is_online": "Online",
+ "quick.auto": "Automatisch",
+ "quick.no_mic": "geen gevonden",
+ "quick.mute": "Hier bij jou. A: dempen",
+ "quick.unmute": "Gedempt. A: weer horen",
+ "quick.here": "Hier bij jou",
+ "quick.join": "Meedoen: Online spelen, Vrienden"
 }
