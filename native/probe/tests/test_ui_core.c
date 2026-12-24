@@ -357,12 +357,12 @@ static void test_ui(uint32_t host) {
     fake_ui_setting("consent18", "1");
     uint32_t inv = fake_ui_invalidations();
     fake_ui_press("about.account");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 19);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 20);
     assert(fake_ui_wait_invalidations(inv, 5000) && wait_state(reloaded_twice));   // (the friends service invalidates too)
     online_core_snapshot(&s);
     assert(s.reloads == 2 && s.consent && s.has_pin && !strcmp(s.name, "Luz"));
     snprintf(want, sizeof want, "text dim \"%s\"\nrow_action about.account \"Account in this profile\" \"Luz on http://seat.test:8905\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 19);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 20);
     assert(strlen(g_text) > strlen(want) && !strcmp(g_text + strlen(g_text) - strlen(want), want));
     assert(!strstr(g_text, "333333"));   // the PIN is never part of the state a page shows
     plat_sleep_ms(20);
