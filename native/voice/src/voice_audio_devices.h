@@ -19,6 +19,7 @@ struct Candidate {
     std::wstring name;  // PKEY_Device_FriendlyName (Wine: the PulseAudio/PipeWire description)
     bool render = false; // the endpoint's data flow is render, or its id is a render endpoint's: loopback
     bool monitor = false; // named after an active output, in any language (NamesAnOutput)
+    bool main = false; // the system's default input for everything but calls (Windows has one of each)
 };
 
 inline std::wstring Lower(const std::wstring &s) {
@@ -151,6 +152,29 @@ inline bool ChosenMissing(const std::vector<Candidate> &list, const std::wstring
 inline int PickCapture(const std::vector<Candidate> &list, int default_index, const std::wstring &chosen) {
     const int i = FindChosen(list, chosen, true);
     return i >= 0 ? i : PickCapture(list, default_index);
+}
+
+// True: a microphone that only carries something while somebody plays this PC from afar (Parsec, Steam Streaming). Windows
+// may have made it the default for calls; nobody is heard through it otherwise.
+inline bool IsRemote(const Candidate &c) {
+    const std::wstring name = Lower(c.name);
+    return name.find(L"parsec") != std::wstring::npos || name.find(L"steam streaming") != std::wstring::npos;
+}
+
+// PickCapture for a player who should not have to choose: their own choice stays, whatever it delivers. Else the default for
+// calls, the main default, then the others in the system's order; those that delivered nothing (`silent`, their ids) and
+// the remote ones come last.
+inline int PickWorking(const std::vector<Candidate> &list, int default_index, const std::wstring &chosen, const std::vector<std::wstring> &silent) {
+    if (const int i = FindChosen(list, chosen, true); i >= 0) return i;
+    int best = -1, best_rank = 0;
+    for (size_t i = 0; i < list.size(); i++) {
+        if (IsMonitorOrLoopback(list[i])) continue;
+        int rank = static_cast<int>(i) == default_index ? 0 : list[i].main ? 1 : 2;
+        if (IsRemote(list[i])) rank += 10;
+        for (const std::wstring &id : silent) if (id == list[i].id) { rank += 100; break; }
+        if (best < 0 || rank < best_rank) best = static_cast<int>(i), best_rank = rank;
+    }
+    return best;
 }
 
 } // namespace fi::audio::devices

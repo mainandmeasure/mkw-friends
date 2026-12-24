@@ -547,7 +547,7 @@ Outcome CaptureSession(const Worker &w, WorkerContext *) {
             if (!Feed(w, kMonoFormat, reinterpret_cast<const uint8_t *>(data.data()), data.size(), false)) break;
         }
         // a live record stream always delivers (silence too); none for 2 s is a device that is gone without saying so
-        if (RealMs() - last_data > 2000) { Log("voice: microphone stalled; reopening"); break; }
+        if (RealMs() - last_data > 2000) { Log("voice: microphone stalled; reopening"); MicSilent(chosen); break; }
         if (g_mic_serial.load() != serial) { Log("voice: the player chose another microphone; reopening"); outcome = Outcome::Reopen; break; } // §15
         if (RealMs() - last_check > 3000) { // the microphone to use changed (the default, or one plugged in)
             last_check = RealMs();

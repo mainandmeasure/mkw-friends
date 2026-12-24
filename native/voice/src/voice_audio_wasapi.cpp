@@ -153,11 +153,17 @@ std::vector<devices::Candidate> CaptureCandidates(IMMDeviceEnumerator *enumerato
     if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eCommunications, &def)) && SUCCEEDED(def->GetId(&def_id))) default_id = def_id;
     if (def_id) CoTaskMemFree(def_id);
     SafeRelease(def);
+    std::wstring main_id;
+    def = nullptr, def_id = nullptr;
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &def)) && SUCCEEDED(def->GetId(&def_id))) main_id = def_id;
+    if (def_id) CoTaskMemFree(def_id);
+    SafeRelease(def);
     std::vector<devices::Candidate> list;
     default_index = -1;
     for (size_t i = 0; i < ids.size(); i++) {
         devices::Candidate c{ids[i], FriendlyName(devices[i]), std::find(render.begin(), render.end(), ids[i]) != render.end()};
         c.monitor = devices::NamesAnOutput(c.name, render_names);
+        c.main = ids[i] == main_id;
         IMMEndpoint *endpoint = nullptr;
         EDataFlow flow = eCapture;
         if (SUCCEEDED(devices[i]->QueryInterface(__uuidof(IMMEndpoint), reinterpret_cast<void **>(&endpoint))) &&
@@ -329,7 +335,7 @@ Outcome CaptureSession(const Worker &w, WorkerContext *context) {
             }
             // a live shared-mode stream always delivers (silence too); none for 2 s is a lost device that did not say
             // so (Wine/PulseAudio may not report AUDCLNT_E_DEVICE_INVALIDATED)
-            if (GetTickCount64() - last_data > 2000) { Log("voice: microphone stalled; reopening"); break; }
+            if (GetTickCount64() - last_data > 2000) { Log("voice: microphone stalled; reopening"); MicSilent(chosen); outcome = Outcome::Retry; break; }
             if (g_mic_serial.load() != serial) { Log("voice: the player chose another microphone; reopening"); outcome = Outcome::Reopen; break; } // §15
             if (GetTickCount64() - last_check > 3000) { // the microphone to use changed (the default, or one plugged in)
                 last_check = GetTickCount64();

@@ -793,6 +793,11 @@ std::string FormatText(const dsp::DeviceFormat &f) {
 
 // The capture endpoint voice may use (voice_audio_devices.h): the player's chosen microphone while it is there, else the
 // default or first microphone; empty: only monitors/loopbacks/default stand-ins, or no input at all.
+thread_local std::vector<std::wstring> t_silent; // per capture worker
+void MicSilent(const std::wstring &id) {
+    if (std::find(t_silent.begin(), t_silent.end(), id) == t_silent.end()) t_silent.push_back(id);
+}
+
 std::wstring PickFrom(const std::vector<devices::Candidate> &list, int default_index) {
     const std::wstring chosen = MicChoice();
     thread_local std::wstring missing_logged; // per capture worker
@@ -801,7 +806,11 @@ std::wstring PickFrom(const std::vector<devices::Candidate> &list, int default_i
     } else {
         missing_logged.clear();
     }
-    const int pick = devices::PickCapture(list, default_index, chosen);
+    int pick = devices::PickWorking(list, default_index, chosen, t_silent);
+    if (pick >= 0 && !t_silent.empty() && std::find(t_silent.begin(), t_silent.end(), list[pick].id) != t_silent.end()) {
+        t_silent.clear(); // none of them delivers: from the first again
+        pick = devices::PickWorking(list, default_index, chosen, t_silent);
+    }
     return pick < 0 ? std::wstring() : list[pick].id;
 }
 

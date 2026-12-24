@@ -141,6 +141,8 @@ void OutputState(const Worker &w, bool ok, const std::wstring &in_use);
 // The capture endpoint voice may use (voice_audio_devices.h): the player's chosen microphone while it is there, else
 // the default or first microphone; empty: only monitors/loopbacks/default stand-ins, or no input at all. Per worker.
 std::wstring PickFrom(const std::vector<devices::Candidate> &list, int default_index);
+// That microphone was open and delivered nothing: another one is tried before it, on this worker.
+void MicSilent(const std::wstring &id);
 std::string FormatText(const dsp::DeviceFormat &f);
 
 // ---------------------------------------------------------------- the device backend (one per platform)
