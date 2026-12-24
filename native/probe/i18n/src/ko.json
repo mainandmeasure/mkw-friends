@@ -267,6 +267,8 @@
  "voice.level": "마이크 입력 레벨",
  "voice.library_missing": "모드 옆에 음성 라이브러리(mkwmp-voice)가 없습니다.",
  "voice.loading": "음성 라이브러리를 찾는 중…",
+ "voice.menu": "음성 채팅",
+ "voice.menu_volume": "친구 음량",
  "voice.microphone_desc": "룸에서 사용할 마이크입니다.",
  "voice.muted": "음소거됨",
  "voice.no_lib": "모드 옆에 음성 라이브러리(mkwmp-voice)가 없어 장치 목록과 테스트를 쓸 수 없습니다. 여기서 바꾼 내용은 그래도 저장됩니다.",

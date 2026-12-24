@@ -12,6 +12,7 @@
 #include "../online/appbridge.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
+#include "../setmenu.h"
 #include "../voiceoff.h"
 #include "../voicefx.h"
 #include "canvas.h"
@@ -242,6 +243,38 @@ void page_voice_settings(VoiceUiSettings *out) {
     plat_lock_shared(&g_lock);
     *out = V;
     plat_unlock_shared(&g_lock);
+}
+
+// The rows in the game's own Settings (setmenu.h)
+void setmenu_voice_names(const char *names[2]) {
+    names[0] = TR("voice.menu", "Voice Chat"), names[1] = TR("voice.menu_volume", "Friends' Volume");
+}
+void setmenu_voice_get(int *on, int *volume) {
+    *on = flag("voice", 1) && !voice_player_is_off();
+    *volume = gain_of("voice_out_gain");
+}
+static int g_menu_set[3];   // what changed (SETMENU_*), on, volume; under g_lock
+static void job_menu(void *arg) {
+    int set[3], failed = 0;
+    plat_lock(&g_lock);
+    memcpy(set, g_menu_set, sizeof set);
+    g_menu_set[0] = 0;
+    plat_unlock(&g_lock);
+    char num[16];
+    snprintf(num, sizeof num, "%d", set[2]);
+    if ((set[0] & SETMENU_VOICE) && save(&failed, "voice", set[1] ? "1" : "0") && !set[1]) voice_player_off_saved();
+    if (set[0] & SETMENU_VOLUME) save(&failed, "voice_out_gain", num);
+    if (failed) online_core_log("voice: %d setting(s) could not be saved", failed);
+    job_read(arg);   // the mod's own page shows the same
+}
+void setmenu_voice_set(int what, int on, int volume) {
+    if (what & SETMENU_VOICE) voice_player_off(!on);   // the microphone closes now, not when the file is written
+    plat_lock(&g_lock);
+    g_menu_set[0] |= what;
+    if (what & SETMENU_VOICE) g_menu_set[1] = on;
+    if (what & SETMENU_VOLUME) g_menu_set[2] = volume;
+    plat_unlock(&g_lock);
+    if (!online_core_post(job_menu, NULL)) job_menu(NULL);
 }
 
 void page_voice_settings_read(void) { online_core_post(job_read, NULL); }

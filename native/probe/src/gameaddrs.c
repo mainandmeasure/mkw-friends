@@ -19,6 +19,37 @@ static const struct game_addrs kRows[] = {
         .err_referee_timeout = 0x606314c9,
         .boot_signin = 1,
         .vx_update = M(0x4ae26c), .vx_slot = M(0x3254f08), .vx_root = M(0x33d0fd0),
+        .sm_open_slot = M(0x324c828), .sm_open = M(0x21c7e8c), .sm_row_slot = M(0x323f308), .sm_row = M(0x218de88),
+        .sm_close_slot = {M(0x324c770), M(0x324c7a8)}, .sm_close = {M(0x21c8744), M(0x21c8768)},
+        .sm_root = M(0x33d6b28), .sm_texts = M(0x33d6bf8), .sm_find = M(0xa5d3dc), .sm_set = M(0x21dfe08),
+        .sm_enable = M(0x21df020),
+        .sm_guard = {
+            {M(0x21dfe08), 0xd503237f}, {M(0x21dfe0c), 0xd10143ff}, {M(0x21dfe10), 0xa9017bfd},
+            {M(0x21dfe28), 0xf941f015}, {M(0x21dfe2c), 0xaa0103f4}, {M(0x21dfe30), 0xf947ded6},
+            {M(0x21dfeb4), 0xa9402688}, {M(0x21dfeb8), 0xf9043e68}, {M(0x21dfebc), 0xa90027e8},
+            {M(0x21dfec0), 0xf9044269}, {M(0x21dfff8), 0xa940294c}, {M(0x21dfffc), 0xa900296c},
+            {M(0x21dff68), 0xb9401681}, {M(0x21df020), 0xf9400008}, {M(0x21df024), 0x7200003f},
+            {M(0x21df028), 0x52801709}, {M(0x21df02c), 0x5280160a}, {M(0xa5d3dc), 0xd503237f},
+            {M(0xa5d3e0), 0xd10143ff}, {M(0xa5d3e4), 0xa9027bfd}, {M(0xa5d3e8), 0xa90357f6},
+            {M(0xa5d18c), 0x91056100}, {M(0xa5d190), 0x94000093}, {M(0xa5d194), 0xb4000c60},
+            {M(0xa5d1a0), 0xf940100b}, {M(0xa5d1a4), 0xb980216a}, {M(0xa5d298), 0xb9402809},
+            {M(0x7f23cc), 0x90015f28}, {M(0x7f23d0), 0x912ca108}, {M(0x7f23d4), 0xf9400108},
+            {M(0x7f23d8), 0xf9407109}, {M(0x7f23dc), 0x9103610a}, {M(0x7f23e0), 0xeb0a013f},
+            {M(0x7f23e4), 0x540000a0}, {M(0x7f23e8), 0xb980ed08}, {M(0x7f23ec), 0xcb080128},
+            {M(0x7f23f0), 0xf9401100}, {M(0x7f23f4), 0xd65f03c0}, {M(0x7f23f8), 0xaa1f03e0},
+            {M(0x218d92c), 0xd503237f}, {M(0x218d930), 0xa9bd7bfd}, {M(0x218d94c), 0xb9800428},
+            {M(0x218d950), 0xb947e009}, {M(0x218d954), 0x6b08013f}, {M(0x218d958), 0x540006e9},
+            {M(0x218d95c), 0xf943f689}, {M(0x218d960), 0xf8687935}, {M(0x218d964), 0xb94002a0},
+            {M(0x218d968), 0x9104a3e8}, {M(0x21c7ed4), 0xf9428015}, {M(0x21c7ed8), 0xb943eea8},
+            {M(0x21c7f54), 0x9101a2b4}, {M(0x21c8588), 0xeb01001f}, {M(0x21c858c), 0x540005e0},
+            {M(0x21c8590), 0xb9400028}, {M(0x21c8594), 0x2940240a}, {M(0x213f24c), 0x29402668},
+            {M(0x213f250), 0x6b09011f}, {M(0x213f254), 0x5400026a}, {M(0x213f258), 0xf9400a68},
+            {M(0x213f570), 0xb9400109}, {M(0x213f574), 0x71001d3f}, {M(0x213f578), 0x540006a8},
+            {M(0x213f57c), 0x1000008a}, {M(0x2162220), 0xb940002a}, {M(0x2162224), 0xf940010b},
+            {M(0x2162228), 0xb940016c}, {M(0x216222c), 0x6b0a019f}, {M(0x2162230), 0x54000061},
+            {M(0x2162234), 0xb9000562}, {M(0x21c81a4), 0xb9802515}, {M(0x21c81a8), 0xf943c408},
+            {M(0x21c81ac), 0xf8757900}, {M(0x21c81b0), 0x97ff1524}, {M(0x21c81c8), 0x97ff1522},
+        },
         // ---- diagnostic
         .pia_join_step = {
             M(0x156015c),   // WaitAutoConnect
@@ -769,6 +800,18 @@ int game_guard_raceend(const struct game_addrs *a) {
     for (size_t i = 0; i < sizeof a->re_guard / sizeof a->re_guard[0] && a->re_guard[i].at; i++, n++)
         if (!game_guard_words("race end", a->re_guard[i].at, &a->re_guard[i].word, 1)) return 0;
     return classes > 0 && n > 0;
+}
+
+int game_guard_setmenu(const struct game_addrs *a) {
+    if (!a || !a->sm_open_slot) return 0;
+    if (!game_guard_slot("settings menu", a->sm_open_slot, 0, a->sm_open) ||
+        !game_guard_slot("settings menu", a->sm_row_slot, 0, a->sm_row) ||
+        !game_guard_slot("settings menu", a->sm_close_slot[0], 0, a->sm_close[0]) ||
+        !game_guard_slot("settings menu", a->sm_close_slot[1], 0, a->sm_close[1]))
+        return 0;
+    for (size_t i = 0; i < sizeof a->sm_guard / sizeof a->sm_guard[0] && a->sm_guard[i].at; i++)
+        if (!game_guard_words("settings menu", a->sm_guard[i].at, &a->sm_guard[i].word, 1)) return 0;
+    return 1;
 }
 
 int game_guard_coursevote(const struct game_addrs *a) {

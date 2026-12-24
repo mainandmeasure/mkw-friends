@@ -546,6 +546,8 @@
  "voice.level": "Уровень микрофона",
  "voice.library_missing": "Голосовая библиотека (mkwmp-voice) не найдена рядом с модом.",
  "voice.loading": "Ищем голосовую библиотеку…",
+ "voice.menu": "Голосовой чат",
+ "voice.menu_volume": "Громкость друзей",
  "voice.microphone": "Микрофон",
  "voice.microphone_desc": "Какой микрофон используется в комнате.",
  "voice.mute": "Без звука",

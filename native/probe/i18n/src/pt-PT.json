@@ -265,6 +265,8 @@
  "voice.level": "Nível do microfone",
  "voice.library_missing": "A biblioteca de voz (mkwmp-voice) não foi encontrada junto do mod.",
  "voice.loading": "A procurar a biblioteca de voz…",
+ "voice.menu": "Conversa por voz",
+ "voice.menu_volume": "Volume dos amigos",
  "voice.microphone_desc": "O microfone usado numa sala.",
  "voice.muted": "Silenciado",
  "voice.no_lib": "A biblioteca de voz (mkwmp-voice) não foi encontrada junto do mod: não há listas de dispositivos nem testes. O que alterares aqui é guardado na mesma.",

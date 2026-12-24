@@ -546,6 +546,8 @@
  "voice.level": "Mikrofon seviyesi",
  "voice.library_missing": "Ses kitaplığı (mkwmp-voice) modun yanında bulunamadı.",
  "voice.loading": "Ses kitaplığı aranıyor…",
+ "voice.menu": "Sesli sohbet",
+ "voice.menu_volume": "Arkadaş ses düzeyi",
  "voice.microphone": "Mikrofon",
  "voice.microphone_desc": "Odada hangi mikrofonun kullanılacağı.",
  "voice.mute": "Sessiz",

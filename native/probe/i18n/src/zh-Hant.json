@@ -266,6 +266,8 @@
  "voice.level": "麥克風音量大小",
  "voice.library_missing": "在模組旁邊找不到語音程式庫（mkwmp-voice）。",
  "voice.loading": "正在尋找語音程式庫…",
+ "voice.menu": "語音聊天",
+ "voice.menu_volume": "好友音量",
  "voice.microphone_desc": "在房間中使用哪個麥克風。",
  "voice.muted": "已靜音",
  "voice.no_lib": "在模組旁邊找不到語音程式庫（mkwmp-voice）：無法列出裝置，也無法測試。你在這裡的變更仍會儲存。",

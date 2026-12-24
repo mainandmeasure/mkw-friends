@@ -186,6 +186,16 @@ struct game_addrs {
     uint8_t cv_slot, vc_slot;
     uint16_t cv_gen, cv_options, cv_raced, cv_dests, vc_made, vc_options;
     struct game_guard cv_guard[56];
+    // setmenu.c: the game's Settings page (UIPageSettingMenu). 0 sm_open_slot: the build's menu stays as it is.
+    //   sm_open_slot / sm_open: the page's "opens" vtable slot and function: it copies the players' lists of rows.
+    //   sm_row_slot / sm_row: the callable that fills one row {window at +8}(event {0, index, row}).
+    //   sm_close_slot / sm_close: the two callables of a closed window, which write the chosen values into the lists.
+    //   sm_root, sm_texts: the globals the lists and the loaded message files hang from (setmenu.c).
+    //   sm_find(texts, &name): a message file; sm_set(row, description): a row's texts; sm_enable(row, 1).
+    //   sm_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t sm_open_slot, sm_open, sm_row_slot, sm_row, sm_close_slot[2], sm_close[2];
+    uint64_t sm_root, sm_texts, sm_find, sm_set, sm_enable;
+    struct game_guard sm_guard[76];
     // vrsync.c: the saved VR coefficients (vrsync.h). 0 vs_update: off for the build (1.0.0, 1.8.0).
     //   vs_slot: the address of the vtable slot that holds vs_update, a per-frame update of the online menu's scene
     //     (hooked; it runs the copy of the server's ratings into the save).
@@ -291,6 +301,8 @@ int game_guard_grpc(const struct game_addrs *a);
 int game_guard_raceend(const struct game_addrs *a);
 // coursevote.c's (cv_*, vc_*): both classes' slots hold their functions, and every cv_guard word holds.
 int game_guard_coursevote(const struct game_addrs *a);
+// setmenu.c's (sm_*): the four slots hold their functions, and every sm_guard word holds.
+int game_guard_setmenu(const struct game_addrs *a);
 // vrsync.c's (vs_*): the slot holds vs_update, and every vs_guard word holds.
 int game_guard_vrsync(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it

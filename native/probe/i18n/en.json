@@ -546,6 +546,8 @@
  "voice.level": "Microphone level",
  "voice.library_missing": "The voice library (mkwmp-voice) was not found next to the mod.",
  "voice.loading": "Looking for the voice library...",
+ "voice.menu": "Voice Chat",
+ "voice.menu_volume": "Friends' Volume",
  "voice.microphone": "Microphone",
  "voice.microphone_desc": "Which microphone is used in a room.",
  "voice.mute": "Mute",

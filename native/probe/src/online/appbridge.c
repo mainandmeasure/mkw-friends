@@ -223,7 +223,7 @@ static void lobby_mark(const char *host, const char *uid, char out[17]) {
 // Nothing in a friend room (the server's own voice is there) or when the player turned voice off.
 static size_t lobby_lines(int room, const char *host, char *out, size_t cap) {
     static LobbyView v;                       // the bridge's thread
-    char on[8] = "", mark[17];
+    char on[8] = "", gain[8] = "", mark[17];
     out[0] = 0;
     if (room || !host[0] || voice_player_is_off()) return 0;
     if (online_core_setting_get("voice", on, sizeof on) && on[0] == '0') return 0;
@@ -237,12 +237,13 @@ static size_t lobby_lines(int room, const char *host, char *out, size_t cap) {
         lobby_mark(host, v.members[i].uid, mark);
         k += (size_t)snprintf(out + k, cap - k, "%s%s", out[k - 1] == '=' ? "" : ",", mark);
     }
-    k += (size_t)snprintf(out + k, cap - k, "\n");
+    int volume = online_core_setting_get("voice_out_gain", gain, sizeof gain) ? atoi(gain) : 0;   // Friends' Volume: the app plays them
+    k += (size_t)snprintf(out + k, cap - k, "\nvolume=%d\n", volume < 1 || volume > 100 ? 100 : volume);
     return k;
 }
 
 static void write_game(int room) {
-    char lobby[LOBBY_MEMBERS_MAX * 17 + 40];
+    char lobby[LOBBY_MEMBERS_MAX * 17 + 60];
     char text[3072], exe[1024] = "", host[200] = "", version[16];
     OnlineSnapshot s;
     online_core_snapshot(&s);

@@ -267,6 +267,8 @@
  "voice.level": "マイクのレベル",
  "voice.library_missing": "ボイスのライブラリ（mkwmp-voice）がModの隣に見つかりません。",
  "voice.loading": "ボイスのライブラリを探しています…",
+ "voice.menu": "ボイスチャット",
+ "voice.menu_volume": "フレンドの音量",
  "voice.microphone_desc": "ルームで使うマイクです。",
  "voice.muted": "ミュート中",
  "voice.no_lib": "ボイスのライブラリ（mkwmp-voice）がModの隣に見つかりません。デバイスの一覧もテストも使えません。ここで変更した内容は保存されます。",

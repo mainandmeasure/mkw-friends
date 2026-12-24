@@ -546,6 +546,8 @@
  "voice.level": "Microfoonniveau",
  "voice.library_missing": "De spraakbibliotheek (mkwmp-voice) is niet gevonden naast de mod.",
  "voice.loading": "De spraakbibliotheek wordt gezocht…",
+ "voice.menu": "Voicechat",
+ "voice.menu_volume": "Volume van vrienden",
  "voice.microphone": "Microfoon",
  "voice.microphone_desc": "Welke microfoon in een kamer wordt gebruikt.",
  "voice.mute": "Dempen",

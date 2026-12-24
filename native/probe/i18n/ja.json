@@ -546,6 +546,8 @@
  "voice.level": "マイクのレベル",
  "voice.library_missing": "ボイスのライブラリ（mkwmp-voice）がModの隣に見つかりません。",
  "voice.loading": "ボイスのライブラリを探しています…",
+ "voice.menu": "ボイスチャット",
+ "voice.menu_volume": "フレンドの音量",
  "voice.microphone": "マイク",
  "voice.microphone_desc": "ルームで使うマイクです。",
  "voice.mute": "消音",

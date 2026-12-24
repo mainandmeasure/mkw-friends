@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
         assert(!strstr(text, "\nserver=\n"));
         char me[17], with[40];
         assert(sscanf(strstr(text, "\nme="), "\nme=%16[0-9A-F]\nwith=%33[0-9A-F,]", me, with) == 2 && strlen(me) == 16 && strlen(with) == 33);
-        assert(!strstr(text, "uid-") && !strstr(with, me));
+        assert(!strstr(text, "uid-") && !strstr(with, me) && strstr(text, "\nvolume=100\n"));
         const LobbyRow theirs[] = {{"uid-of-ana", "Ana", 1}, {"uid-of-mine", "Me", 0}};   // what Ana's PC writes
         lobby_apply(LOBBY_EV_CHANGE, theirs, 2, "x", NULL);
         char back[17];

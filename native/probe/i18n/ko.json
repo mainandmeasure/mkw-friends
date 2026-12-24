@@ -546,6 +546,8 @@
  "voice.level": "마이크 입력 레벨",
  "voice.library_missing": "모드 옆에 음성 라이브러리(mkwmp-voice)가 없습니다.",
  "voice.loading": "음성 라이브러리를 찾는 중…",
+ "voice.menu": "음성 채팅",
+ "voice.menu_volume": "친구 음량",
  "voice.microphone": "마이크",
  "voice.microphone_desc": "룸에서 사용할 마이크입니다.",
  "voice.mute": "음소거",

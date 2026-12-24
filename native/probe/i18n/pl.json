@@ -546,6 +546,8 @@
  "voice.level": "Poziom mikrofonu",
  "voice.library_missing": "Obok moda nie znaleziono biblioteki głosu (mkwmp-voice).",
  "voice.loading": "Szukanie biblioteki głosu…",
+ "voice.menu": "Czat głosowy",
+ "voice.menu_volume": "Głośność znajomych",
  "voice.microphone": "Mikrofon",
  "voice.microphone_desc": "Który mikrofon jest używany w pokoju.",
  "voice.mute": "Wycisz",

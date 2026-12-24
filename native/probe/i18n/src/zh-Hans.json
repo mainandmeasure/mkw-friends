@@ -266,6 +266,8 @@
  "voice.level": "麦克风电平",
  "voice.library_missing": "模组旁边没有找到语音库（mkwmp-voice）。",
  "voice.loading": "正在查找语音库…",
+ "voice.menu": "语音聊天",
+ "voice.menu_volume": "好友音量",
  "voice.microphone_desc": "在房间中使用哪个麦克风。",
  "voice.muted": "已静音",
  "voice.no_lib": "模组旁边没有找到语音库（mkwmp-voice）：无法列出设备，也无法测试。你在这里的更改仍会保存。",

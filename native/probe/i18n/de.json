@@ -546,6 +546,8 @@
  "voice.level": "Mikrofonpegel",
  "voice.library_missing": "Die Sprachbibliothek (mkwmp-voice) wurde neben dem Mod nicht gefunden.",
  "voice.loading": "Suche nach der Sprachbibliothek…",
+ "voice.menu": "Sprachchat",
+ "voice.menu_volume": "Lautstärke der Freunde",
  "voice.microphone": "Mikrofon",
  "voice.microphone_desc": "Welches Mikrofon in einem Raum verwendet wird.",
  "voice.mute": "Stumm",
