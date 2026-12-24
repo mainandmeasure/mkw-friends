@@ -197,6 +197,13 @@ int main(int argc, char **argv) {
     assert(v.state == UPDATE_DEV && !update_check() && !update_install());
     assert(!strcmp(update_part(), ABOUT_HEAD("dev") "text dim \"This is a development build. It is not compared with the releases.\"\n"));
     assert(fake_ui_close() == 1 && hits() == asked);
+    // a fork's build of a release: the project's newer releases are no updates of it (they would take its changes away)
+    asked = hits();
+    put("mod.json", "{\"version\": \"1.0.0+friends.1\"}");
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0+friends.1");
+    v = settled();
+    assert(v.state == UPDATE_DEV && !update_check() && !update_install());
+    assert(fake_ui_close() == 1 && hits() == asked);
     // a release's version in a folder that is no installed mod (a test's, a build tree): not by itself
     put("mod.json", NULL);
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
