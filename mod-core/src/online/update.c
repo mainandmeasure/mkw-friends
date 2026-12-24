@@ -131,6 +131,10 @@ static int updater_present(void) {
     return g_mod_dir[0] && snprintf(path, sizeof path, "%s" SEP UPDATER_FILE, g_mod_dir) < (int)sizeof path && plat_read_file(path, &byte, 1) >= 0;
 }
 
+// A build of somebody's fork says so in its build metadata ("2.0.21+friends.1": that release with changes). The
+// project's own releases are no updates of it: installing one would take the changes away. A server's minimum still counts.
+static int upd_is_fork(const char *version) { return version && strchr(version, '+') != NULL; }
+
 // The kept answer into S when it is this version's and this channel's. 1 when it was. g_lock held.
 static int cache_read(void) {
     char path[800], value[UPDATE_NOTES * 2];
@@ -229,7 +233,7 @@ static void job_check(void *arg) {
     g_queued = 0;
     snprintf(version, sizeof version, "%s", S.current);
     plat_unlock(&g_lock);
-    if (!upd_semver_parse(version, &current)) {
+    if (upd_is_fork(version) || !upd_semver_parse(version, &current)) {
         plat_store(&g_once_pending, 0);
         return;
     }
@@ -369,7 +373,7 @@ void update_start(const char *version, const char *mod_dir, int where) {
     char channel[16] = "", path[800], byte;
     UpdSemVer v;
     online_core_setting_get("update_channel", channel, sizeof channel);
-    int release = upd_semver_parse(version, &v) && (!v.pre[0] || upd_semver_is_rc(&v));
+    int release = !upd_is_fork(version) && upd_semver_parse(version, &v) && (!v.pre[0] || upd_semver_is_rc(&v));
     plat_lock(&g_lock);
     char min_version[48], min_server[160];
     snprintf(min_version, sizeof min_version, "%s", S.min_version);
@@ -383,7 +387,7 @@ void update_start(const char *version, const char *mod_dir, int where) {
     snprintf(S.current, sizeof S.current, "%s", version ? version : "");
     S.alpha = !strcmp(channel, "alpha");
     int fresh = 0;
-    if (!upd_semver_parse(S.current, &v)) S.state = UPDATE_DEV;
+    if (upd_is_fork(S.current) || !upd_semver_parse(S.current, &v)) S.state = UPDATE_DEV;
     else fresh = cache_read() && (int64_t)time(NULL) - S.checked_at < UPDATE_CACHE_SECONDS;
     plat_unlock(&g_lock);
     update_seat_status(NULL, NULL);   // what a server asked for, against this version
