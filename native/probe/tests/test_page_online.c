@@ -48,6 +48,8 @@ static void expect_status(const char *rest) {
     char want[4096];
     snprintf(want, sizeof want, "section \"Status\"\n%s", rest);
     build();
+    char *crowd = strstr(g_text, "card on.crowd "), *end = crowd ? strchr(crowd, '\n') : NULL;   // comes when its answer does: looked at by itself
+    if (end) memmove(crowd, end + 1, strlen(end + 1) + 1);
     EXPECT_TEXT(g_text, want);
 }
 static int toast_is(const char *line) {
@@ -123,6 +125,10 @@ int main(int argc, char **argv) {
     expect_status(want);
     mkwmp_online_seat(NULL);
     assert(!strstr(g_text, "cannot change them while it runs"));
+    // how busy the server is: its own public numbers
+    for (int i = 0; i < 5000 && (build(), !strstr(g_text, "on.crowd")); i++) plat_sleep_ms(2);
+    if (!strstr(g_text, "Race 2, Knockout Tour 0")) fprintf(stderr, "%s\n", g_text);
+    assert(strstr(g_text, "card on.crowd \"Players online: 0\" \"Open lobbies: Race 2, Knockout Tour 0, Battle 1. All game versions.\" icon=friends normal\n"));
     assert(fake_ui_close() == 1);
     printf("status (start screen): a Nextendo player moved to Infinity, no server, no gamertag, no consent, ready\n");
 

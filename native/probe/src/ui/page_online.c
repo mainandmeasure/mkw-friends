@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 // The page "online" (the overlay's tab): see page_online.h. A build copies the core's snapshot, the other network's
-// view and this file's own seat state, and formats text. Nothing is asked of a server here.
+// view and this file's own seat state, and formats text. A server is asked only for its public numbers, on the core's worker.
 #include "page_online.h"
 #include "../online/friendsvc.h"
 
@@ -16,6 +16,7 @@
 #include "../plat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // English, one table for the page (the menu language comes from strings.h).
@@ -24,6 +25,7 @@ static const struct {
         *no_account, *no_consent, *gamertag, *seat_none, *seat_none_start, *seat_none_game, *seat_idle, *seated, *seated_text,
         *seated_room, *queued, *queued_text, *refused, *unavailable, *unavailable_text, *hacks, *toast_queue, *toast_queue_text,
         *toast_seated, *toast_seated_text, *toast_offline, *in_game;
+    const char *players, *lobbies, *no_lobbies;
     const char *refusal[6];   // DISCORD_REQUIRED: mkwmp_discord_link_text (page_community.c)
     const char *coming;
     const char *lobby, *lobby_text, *voice, *voice_text;
@@ -54,6 +56,9 @@ static const struct {
     .toast_seated_text = K("online.toast_seated_text", "You have a seat on the server."),
     .toast_offline = K("online.toast_offline", "Server not reachable"),
     .in_game = K("online.in_game", "The network and the server are chosen in the start screen. The game cannot change them while it runs."),
+    .players = K("online.players", "Players online: %d"),
+    .lobbies = K("online.lobbies", "Open lobbies: Race %d, Knockout Tour %d, Battle %d. All game versions."),
+    .no_lobbies = K("online.no_lobbies", "No open lobbies right now."),
     .refusal = {K("online.refusal.0", "Wrong PIN for this gamertag. Check it in Mods > MKWRecompMP > Options > Account."),
                 K("online.refusal.1", "This gamertag is not registered on this server. Register it in Mods > MKWRecompMP > Options > Account."),
                 K("online.refusal.2", "This gamertag is already online from somewhere else."),
@@ -69,6 +74,7 @@ static const struct {
 MKWMP_STR_TABLE(kOnline, kOnlineEn)
 #define kOnline (*kOnline_get_())
 
+enum { CROWD_MS = 30000 };   // how often an open page asks how busy the server is
 enum { SEAT_STALE_MS = 45000 };   // the heartbeat is every 15 s: a seat not heard of for this long was given back
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
@@ -175,6 +181,58 @@ int mkwmp_online_lines(int game, char *hacks, size_t hcap, char *title, size_t t
     return seat_line(&seat, at, game, title, tcap, text, xcap);
 }
 
+// ---- how busy the server is: its public numbers, asked while the page is open and by nothing else
+static struct {
+    char server[256];
+    uint64_t asked;      // 0: never
+    int busy, known, seated, lobbies_known, lobbies[3];
+} C;   // g_lock
+
+static void job_crowd(void *arg) {
+    (void)arg;
+    char server[256];
+    plat_lock_shared(&g_lock);
+    snprintf(server, sizeof server, "%s", C.server);
+    plat_unlock_shared(&g_lock);
+    SeatApiStatus st;
+    int ok = seatapi_status(server, &st).status == 200;
+    free(st.lobby_ca);
+    plat_lock(&g_lock);
+    int same = !strcmp(server, C.server);
+    int moved = same && (C.known != ok || (ok && (C.seated != st.seated || C.lobbies_known != st.lobbies_known || memcmp(C.lobbies, st.lobbies, sizeof C.lobbies))));
+    if (same) {
+        C.known = ok;
+        if (ok) C.seated = st.seated, C.lobbies_known = st.lobbies_known, memcpy(C.lobbies, st.lobbies, sizeof C.lobbies);
+    } else C.asked = 0;   // (another server was chosen meanwhile: asked at the next look)
+    C.busy = 0;
+    plat_unlock(&g_lock);
+    if (moved) ui_invalidate();
+}
+
+static void crowd_card(const MkwUiBuilder *b, const char *server) {
+    char title[120], text[240] = "";
+    uint64_t now = plat_ms();
+    plat_lock(&g_lock);
+    if (strcmp(C.server, server)) snprintf(C.server, sizeof C.server, "%s", server), C.known = 0, C.asked = 0;
+    int ask = !C.busy && (!C.asked || now - C.asked >= CROWD_MS);
+    if (ask) C.busy = 1, C.asked = now ? now : 1;
+    int known = C.known;
+    snprintf(title, sizeof title, kOnline.players, C.seated);
+    if (C.lobbies_known) {
+        if (C.lobbies[0] + C.lobbies[1] + C.lobbies[2]) snprintf(text, sizeof text, kOnline.lobbies, C.lobbies[0], C.lobbies[1], C.lobbies[2]);
+        else snprintf(text, sizeof text, "%s", kOnline.no_lobbies);
+    }
+    plat_unlock(&g_lock);
+    if (ask && !online_core_post(job_crowd, NULL)) {
+        plat_lock(&g_lock);
+        C.busy = 0;
+        plat_unlock(&g_lock);
+    }
+    if (!known) return;
+    MkwUiIcon friends = ui_icon("friends");
+    b->card(b, "on.crowd", title, text, &friends, MKW_UI_TONE_NORMAL);
+}
+
 static void build_status(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
@@ -204,7 +262,10 @@ static void build_status(const MkwUiBuilder *b, void *user) {
         else if (!s.consent) snprintf(line, sizeof line, "%s", kOnline.no_consent);
         else snprintf(line, sizeof line, kOnline.gamertag, s.name);
         b->card(b, "on.network", host, line, &globe, account && s.consent ? MKW_UI_TONE_NORMAL : MKW_UI_TONE_WARN);
-        if (account && s.consent) seat_card(b, &seat, at);
+        if (account && s.consent) {
+            seat_card(b, &seat, at);
+            crowd_card(b, s.server);
+        }
     }
     if (hacks[0]) b->card(b, "on.hacks", kOnline.hacks, hacks, &shield, MKW_UI_TONE_ERROR);
     if (b->host == MKW_UI_HOST_GAME) b->text(b, MKW_UI_TONE_DIM, kOnline.in_game);

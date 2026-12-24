@@ -146,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/seat/v1/status":
                 status = {"bootId": "boot", "name": "fake", "lobbyEndpoint": "lobby.example:443",
                           "lobbyCa": CA, "voicePort": 8907, "seatsTotal": 24, "seated": len(SESSIONS),
-                          "queued": 0, "lobbies": {}}
+                          "queued": 0, "lobbies": {"Normal24": 2, "Battle24": 1, "Other24": 5}}
                 if not POLICY["legacy"]:
                     status["privacy"] = {"version": version(), "enforced": POLICY["enforce"]}
                 return self.send(200, status)
