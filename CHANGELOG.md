@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.21+friends.3 — 2026-12-24
+
+- **A game folder moved to another PC finds its files again.** When the path to the game files in mkw.ini does not work on this PC, the start screen uses the romfs folder beside the game's folder, or the one in it, and opens again. A path that works is never touched, and nothing is chosen for you when both fit. Only that one line changes, and the old file is kept beside it.
+- Invites between PCs need OpenSmash Friends 3.5.0 or newer.
+
 ## 2.0.21+friends.2 — 2026-12-24
 
 MKWRecompMP 2.0.21 with friends features on top. Made by players, not by InfinityMP.

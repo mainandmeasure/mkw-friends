@@ -101,6 +101,8 @@ NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_
 # "report" (ui/page_report.c); the start's removal of the race history 2.0.11 and older kept (online/races_cleanup.c)
 # the Friends app's list and invites in the game: online/appbridge.c (files in the app's folder), ui/invites.c
 NATIVE_UI = NATIVE_UI + ["online/appbridge.c", "ui/invites.c"]
+# a game folder moved to another PC: its path to the game files, repaired in the start screen
+NATIVE_UI = NATIVE_UI + ["romfsfix.c", "ui/romfs_ui.c"]
 NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/report.c", "online/races_cleanup.c", "ui/page_lobby.c",
                          "ui/page_report.c"]
 # M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
@@ -345,7 +347,7 @@ def test_friends_online(zig, windows, target, out_dir):
     import os
     import tempfile
     import time
-    for name in ("test_friendsvc", "test_page_online", "test_lobby", "test_invites"):
+    for name in ("test_friendsvc", "test_page_online", "test_lobby", "test_invites", "test_romfsfix"):
         exe = out_dir / (name + (".exe" if windows else ""))
         run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
              str(HERE / "tests" / (name + ".c")), str(HERE / "tests" / "fake_ui.c")]

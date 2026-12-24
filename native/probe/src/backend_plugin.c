@@ -75,6 +75,7 @@
 #ifndef MKWMP_BUILTIN
 #include "online/bugreport.h"    // the performance log's state (mkw.ini)
 #endif
+#include "ui/romfs_ui.h"
 #include "ui/ui.h"
 #include "voice.h"
 #include "voicefx.h"
@@ -710,6 +711,7 @@ MKW_PLUGIN_EXPORT int mkw_ui_init(const MkwUiApi *ui, uint32_t ui_version, const
     }
     if (g_mode != MKWMP_MODE_NATIVE) return 0;
     if (mkwmp_ui_start(ui, MKWMP_VERSION)) {
+        mkwmp_romfs_start(ui);                // this PC's path to the game files, when the folder came from another
         update_watch(UPDATE_WATCH_SECONDS);   // a newer version is looked for at the start and every hour
         return 0;
     }
