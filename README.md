@@ -1,3 +1,19 @@
+# MKWRecompMP with friends features
+
+A fork of [MKWRecompMP](https://github.com/InfinityMP/MKWRecompMP) by InfinityMP. It adds invites, proximity voice with a
+walkie-talkie, a shared friends list and updates that install themselves. It is made by players and not by InfinityMP:
+report problems with these features [here](https://github.com/mainandmeasure/mkw-friends/issues), not there.
+
+- **Install:** take `mkwmp-mod-<version>.zip` from [Releases](https://github.com/mainandmeasure/mkw-friends/releases/latest) and
+  import it in the start screen of mkw-recomp under Mods. It replaces MKWRecompMP. Later versions install themselves.
+- **You need** your own copy of the game and mkw-recomp. No game files are in this repository or in the releases.
+- **What changed:** [CHANGELOG.md](CHANGELOG.md), the versions with `+friends`.
+
+Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow. The rest of this page is
+MKWRecompMP's own.
+
+---
+
 <div align="center">
 
 <img src="assets/site/art/hero-wide.webp" alt="" width="100%">

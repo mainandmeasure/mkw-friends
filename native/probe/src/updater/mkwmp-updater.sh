@@ -38,7 +38,7 @@ set -u
 RELEASE_KEYS="MCowBQYDK2VwAyEAZuvb+AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw="
 TEST_HOOKS=0
 
-RELEASES="https://github.com/InfinityMP/MKWRecompMP/releases/download"
+RELEASES="https://github.com/mainandmeasure/mkw-friends/releases/download"
 RUNTIME_EXE=mkw
 PLATFORM=linux-x64
 

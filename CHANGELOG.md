@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.21+friends.2 — 2026-12-24
+
+MKWRecompMP 2.0.21 with friends features on top. Made by players, not by InfinityMP.
+
+- **Invite friends from the game.** Open a private room and pick a friend on the Friends page: they get a notice in Mario Kart World or in Windows, and one press brings them to your room. A friend who opens a room is announced too.
+- **Mario Kart World's own sounds** for every notice, read from your own copy of the game. Nothing waits on your screen during a race: a notice comes after it.
+- **Proximity voice and a walkie-talkie** in private rooms. You hear karts near you, and your room over the radio. Voice is on from the start and can be turned off in the settings.
+- **Players online and open lobbies** are shown before you start.
+- **Updates install themselves.** A new version is loaded in the background, checked, and put in once you close the game. The switch is under Options > About.
+- **One friends list** with OpenSmash Friends. Invites between PCs need that app; everything else works without it.
+
 ## 2.0.21 — 2026-12-23
 
 The same mod as 2.0.21-rc.1 (Alpha), released as stable. **Required online**: a 2.0.19 or 2.0.20 player still switches Classic VS per race and would load a different race than the others, so servers set `[seats] min_mod_version = "2.0.21"`.

@@ -113,7 +113,9 @@
     "NPLN_DEFAULT_SERVER=\"https://mkwrecompmp.infinitymp.dev\"",
     "NPLN_RETIRED_SERVER=\"https://mkw.anarqz.dev,http://216.238.102.237:7000,https://mkwrecompmp.anarqz.dev\"",
     "NPLN_RELEASE_KEY=\"release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw\"",
-    "NPLN_PRODUCT_GAME=\"mkwrecompmp\""
+    "NPLN_PRODUCT_GAME=\"mkwrecompmp\"",
+    "NPLN_UPDATE_REPO=\"mainandmeasure/mkw-friends\"",
+    "NPLN_FORK=\"friends\""
   ],
   "cflags": [
     "-Wno-unused-parameter"

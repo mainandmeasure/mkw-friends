@@ -8,6 +8,12 @@ agreed to the move to the AGPL.
 Every release zip ships this file and `LICENSE` next to the binaries, and the server image has them in
 `/usr/share/doc/mkwmp/`. The source of every release is at https://github.com/InfinityMP/MKWRecompMP.
 
+## This fork
+
+This is a changed version of MKWRecompMP: versions `X.Y.Z+friends.N`, by mainandmeasure, from 2026-12-23 on. What was
+changed is in `CHANGELOG.md` and in the history of https://github.com/mainandmeasure/mkw-friends, which has the source
+of its releases (the changed mod core is the branch `npln-friends` there). InfinityMP neither makes nor supports it.
+
 ## NobodyPlaysLonelyNow
 
 Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow

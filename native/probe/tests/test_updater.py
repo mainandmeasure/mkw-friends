@@ -611,7 +611,9 @@ def main():
             (tmp / "real/SHA256SUMS").write_bytes(REAL_SUMS)
             (tmp / "real/SHA256SUMS.sig").write_bytes(REAL_SIG)
             r = subprocess.run([args.shipped, "--verify-sums", str(tmp / "real/SHA256SUMS"), str(tmp / "real/SHA256SUMS.sig"), "1.6.0"])
-            expect("the shipped build verifies MKWMP 1.6.0's signed list", r.returncode == OK)
+            # a fork ships its own key (tools/release/friends.py): MKWMP's releases are none of its updates
+            theirs = b"release1:" in pathlib.Path(args.shipped).read_bytes()
+            expect("the shipped build and MKWMP 1.6.0's signed list", r.returncode == (OK if theirs else VERIFY))
             r = subprocess.run([args.shipped, "--verify-sums", str(tmp / "real/SHA256SUMS"), str(tmp / "real/SHA256SUMS.sig"), "1.6.1"], stdout=subprocess.DEVNULL)
             expect("... not under another version", r.returncode == VERIFY)
             (tmp / "real/SHA256SUMS").write_bytes(REAL_SUMS.replace(b"3424", b"3425"))
@@ -623,7 +625,7 @@ def main():
             rel = make_release(tmp / "shipped/release")
             code = shipped.run(game, "--version", "1.1.0", "--source", rel, env={"MKWMP_UPDATER_FAIL_AT": "0"})
             expect(f"the shipped build refuses the tests' key: exit {code}", code == VERIFY and tree(game) == before, shipped, game)
-            print("  c: the shipped build verifies MKWMP 1.6.0's own signed list and refuses a release signed by any other key", flush=True)
+            print(f"  c: the shipped build {'verifies' if theirs else 'refuses'} MKWMP 1.6.0's own signed list and refuses a release signed by any other key", flush=True)
         if args.sh:
             script = pathlib.Path(args.sh).read_text(encoding="utf-8")
             # the shell script's own Ed25519 check (python3), on any host: the real list, and an edited one
@@ -631,7 +633,7 @@ def main():
             (tmp / "verify.py").write_text(script[start:end], encoding="utf-8")
             import base64
             (tmp / "sig.bin").write_bytes(base64.urlsafe_b64decode(REAL_SIG.strip() + b"=="))
-            key = script.split('RELEASE_KEYS="')[1].split('"')[0]
+            key = "MCowBQYDK2VwAyEAZuvb+AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw="   # MKWMP's; a fork's script has its own
             (tmp / "sums").write_bytes(REAL_SUMS)
             r = subprocess.run([sys.executable, "-I", str(tmp / "verify.py"), key, str(tmp / "sums"), str(tmp / "sig.bin")])
             expect("the script's python check verifies MKWMP 1.6.0's signed list", r.returncode == 0)

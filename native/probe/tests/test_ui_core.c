@@ -323,12 +323,13 @@ static void test_ui(uint32_t host) {
              "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp on Infinity's servers, "
              "with friends, voice and camera.\" icon=info normal\n"
              "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
+             "row_toggle upd.auto \"Install updates by themselves\" on\n"
              "button upd.check \"Check now\" normal\n"
              "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"
              "section \"License\"\n"
              "text normal \"Free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later): you may "
              "use, study, share and change it under that license. It comes with no warranty. Source code: "
-             "https://github.com/InfinityMP/MKWRecompMP\"\n"
+             "https://github.com/mainandmeasure/mkw-friends\"\n"
              "text normal \"Created by Alexandre (anarqz) and contributors.\"\n"
              "text normal \"Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow\"\n"
              "text dim \"GNU AGPL-3.0-or-later + ADDITIONAL-TERMS.md\"\n"
@@ -341,7 +342,7 @@ static void test_ui(uint32_t host) {
              "text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"
              "text dim \"%s\"\n"
              "row_action about.account \"Account in this profile\" \"Not set up\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 19);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 20);
     EXPECT_TEXT(g_text, want);
     OnlineSnapshot s;
     online_core_snapshot(&s);

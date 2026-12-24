@@ -1,3 +1,4 @@
 [submodule "npln"]
 	path = npln
-	url = https://github.com/InfinityMP/NobodyPlaysLonelyNow.git
+	url = https://github.com/mainandmeasure/mkw-friends.git
+	branch = npln-friends
