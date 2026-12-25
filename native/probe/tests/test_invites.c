@@ -246,6 +246,32 @@ static void test_one_press(void) {
         put("kart/go.txt", line);
         WAIT((one(room, room), plat_load(&g_went) == INVITES_GO_NEW));
     }
+    // an old list says that their room is open while an invite waits for its answer: they are asked all the same, and only then is it their new room
+    plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
+    WAIT((one(0, 0), get("kart/ask.txt", text, sizeof text)));
+    assert(sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1);
+    snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
+    put("kart/told.txt", line);
+    WAIT((one(1, 1), shows("\"Invite sent\"")));
+    plat_remove(path);
+    plat_store(&g_room, 7);
+    for (int i = 0; i < 4; i++) one(1, 1), plat_sleep_ms(400);   // (the bridge sees the room)
+    assert(mkwmp_invites_press("00000000000000AA"));
+    WAIT((one(1, 1), get("kart/ask.txt", text, sizeof text)));
+    assert(sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1);
+    plat_remove(path);
+    plat_store(&g_room, 0), plat_store(&g_went, -1), plat_store(&g_opened, 0), plat_store(&g_walking, INVITES_WALK_ON);
+    snprintf(line, sizeof line, "KART1\nhop=00000000000000AA|%lld|Ana||Ana from Smash\n", now() + 60);
+    put("kart/go.txt", line);
+    WAIT((one(1, 1), plat_load(&g_went) == INVITES_GO_NEW));
+    for (int i = 0; i < 4; i++) one(1, 1), plat_sleep_ms(400);
+    assert(!plat_load(&g_opened) && !get("kart/ask.txt", text, sizeof text));
+    snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
+    put("kart/told.txt", line);
+    WAIT((one(1, 1), get("kart/ask.txt", text, sizeof text) && strstr(text, "\nkind=hop\n")));
+    assert(!plat_load(&g_opened));
+    WAIT((one(1, 0), plat_sleep_ms(600), one(1, 1), plat_load(&g_opened)));
+    plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
     snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() - 1);
     plat_store(&g_went, -1);
     put("kart/go.txt", line);

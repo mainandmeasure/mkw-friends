@@ -78,7 +78,7 @@ static int friend_on_server(const char *tag) {
 }
 
 // ---- one press. An invite asks (Join or Decline), a friend who hops in is let in, a press on a friend goes to them.
-enum { OFFER_MS = 20000, NOTE_MS = 6000, ASK_MS = 60000 };
+enum { OFFER_MS = 20000, NOTE_MS = 6000, ASK_MS = 60000, LIST_MS = 6000 };   // LIST: the app writes its list at least every 5 s
 static InvitesWalk g_walk_kept;
 static int32_t g_walk_here;                              // 1: g_walk_kept is whole
 static const InvitesWalk *walk(void) {
@@ -89,7 +89,8 @@ static PlatLock g_one = PLAT_LOCK_INIT;                  // what follows
 static AppEvent g_offer, g_hop;                          // id "": none
 static char g_note[200], g_towards[APPBRIDGE_NAME], g_then[17], g_opens[17];   // whose room is being opened for us; whom the walk goes to; whom to invite once the room is there
 static uint64_t g_offer_until, g_hop_until, g_note_until, g_then_until;
-static int g_hop_told;                                   // g_opens' own game was told that we come
+static int g_hop_told, g_shut;                           // g_opens' own game was told that we come; their room was seen closed since the press
+static uint64_t g_hop_told_at;
 static int g_offer_n = 1;                                // which offer it is
 static int g_going;                                      // a walk of ours: 1 to a friend, 2 a room of the player's own
 
@@ -123,6 +124,7 @@ static int go_to(const char *id, const char *tag, const char *name, int has_room
     if (!walk_to(has_room ? INVITES_GO_JOIN : INVITES_GO_NEW, tag, name)) return 0;
     if (!has_room) {
         snprintf(g_opens, sizeof g_opens, "%s", id);
+        g_shut = 0, g_hop_told_at = plat_ms();
         g_hop_told = appbridge_hop(id);                   // (0: an invite waits for its answer; one_press_tick says it then)
     }
     return 1;
@@ -198,11 +200,15 @@ static void one_press_tick(void) {                        // the bridge's thread
     }
     if (g_opens[0] && !g_going) g_opens[0] = 0;
     if (g_opens[0]) {
-        if (!g_hop_told) g_hop_told = appbridge_hop(g_opens);
+        if (!g_hop_told) g_hop_told = appbridge_hop(g_opens), g_hop_told_at = now;
         static AppbridgeView v;                           // under g_one
         appbridge_view(&v);
-        for (int i = 0; i < v.n; i++)
-            if (v.friends[i].room && !strcmp(v.friends[i].id, g_opens) && walk()->opened) walk()->opened(), g_opens[0] = 0;
+        for (int i = 0; i < v.n; i++) {                   // (a room in a list from before we told them may be the one they left)
+            if (strcmp(v.friends[i].id, g_opens)) continue;
+            if (!v.friends[i].room) g_shut = 1;
+            else if (g_hop_told && (g_shut || now - g_hop_told_at >= LIST_MS) && walk()->opened) walk()->opened(), g_opens[0] = 0;
+            break;
+        }
     }
     if (g_then[0] && now >= g_then_until) g_then[0] = 0;
     if (g_then[0] && room && !(walk()->arriving && walk()->arriving()) && appbridge_invite(g_then)) g_then[0] = 0;   // (0: the bridge has not seen the room yet)
