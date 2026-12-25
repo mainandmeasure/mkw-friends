@@ -12,4 +12,27 @@
 void mkwmp_invites_game(const char *version, int (*in_room)(void), int (*racing)(void));
 int mkwmp_invites_start(const char *dir);              // dir: NULL, or the app's folder in tests
 void mkwmp_invites_build(const MkwUiBuilder *b);       // nothing without the app
+
+// ---- playing together in one press. walk: what takes the player into a room (roomwalk.h), given before the start; without
+// it an invite is a toast that says the way. Any thread for all of it.
+enum { INVITES_GO_OPEN, INVITES_GO_JOIN, INVITES_GO_NEW };   // a room of one's own; a friend's; a friend's that is only being opened
+typedef struct InvitesWalk {
+    int (*go)(int where, const char *tag);             // INVITES_GO_*, tag: the friend's gamertag. 1: on the way
+    int (*state)(void);                                // INVITES_WALK_*
+    int (*open_now)(void);                             // 1: a room can be opened here without taking anything from the player
+    int (*arriving)(void);                             // in a room, but still choosing the kart
+} InvitesWalk;
+enum { INVITES_WALK_NONE, INVITES_WALK_ON, INVITES_WALK_NO_ROOM, INVITES_WALK_FAILED };
+void mkwmp_invites_walk(const InvitesWalk *walk);
+enum { INVITES_DO_NOTHING, INVITES_DO_INVITE, INVITES_DO_OPEN, INVITES_DO_JOIN };   // OPEN: a room first, then the invite
+struct AppFriend;
+int mkwmp_invites_does(const struct AppFriend *f, int in_room);   // what a press on that friend does
+int mkwmp_invites_press(const char *id);                          // does it. 1: taken
+typedef struct InvitesShow {
+    int offer, left, whole;                            // someone asks: ms left of the whole time
+    const char *join, *decline;
+    char title[200], note[200];                        // note: one line of news, "" none
+} InvitesShow;
+int mkwmp_invites_show(InvitesShow *out);              // out may be NULL. 1: there is something to show
+void mkwmp_invites_answer(int join);
 #endif

@@ -58,6 +58,38 @@ void Pill(const Pen &whole, const QmView &v, float width, float height) {
     }
 }
 
+// One line of news at the bottom: "Joining Ana..."
+void News(const Pen &whole, const QmView &v, float width, float height) {
+    const float s = whole.s, em = 32, wide = std::min(whole.Wide(v.news, em, Weight::SemiBold) + 80, width / s - 80);
+    Pen p{whole.dl, s, 1, width / 2 - wide * s / 2, height - 160 * s};
+    p.Box(0, 0, wide, 76, kPanel, 38);
+    p.Text(v.news, 40, 38, em, kText, Weight::SemiBold, wide - 80);
+}
+
+// "Ana invites you to race": at the top, with the two answers and the time that is left.
+void Ask(const Pen &whole, const QmView &v, float width) {
+    constexpr float kAskWide = 860, kAskHigh = 208, kGap = 20, kButton = (kAskWide - 2 * 28 - kGap) / 2;
+    const float s = whole.s;
+    Pen p{whole.dl, s, 1, width / 2 - kAskWide * s / 2, 48 * s};
+    p.Box(0, 0, kAskWide, kAskHigh, kPanel, 28);
+    const char *title = v.asks;
+    const float em = 40, wide = std::min(p.Wide(title, em, Weight::SemiBold), kAskWide - 64);
+    p.Text(title, (kAskWide - wide) / 2, 50, em, kText, Weight::SemiBold, kAskWide - 60);
+    for (int i = 0; i < 2; ++i) {
+        const char *word = i ? v.decline : v.join;
+        const float x = 28 + static_cast<float>(i) * (kButton + kGap), mid = 134, text = p.Wide(word, 34, Weight::SemiBold);
+        const uint32_t ink = i ? kText : kInk;
+        p.Box(x, 96, x + kButton, 172, i ? kIdle : kPick, 20);
+        const float left = x + (kButton - text - 48) / 2, top = i ? mid + 9 : mid - 9;   // the D-pad's arrow
+        const ImVec2 a = p.At(left, mid + (i ? -9.0f : 9.0f)), b = p.At(left + 28, mid + (i ? -9.0f : 9.0f)), c = p.At(left + 14, top);
+        p.dl->AddTriangleFilled(a, b, c, Col(ink, 1));
+        p.Text(word, left + 48, mid, 34, ink, Weight::SemiBold);
+    }
+    const float done = v.whole > 0 ? std::clamp(static_cast<float>(v.left) / static_cast<float>(v.whole), 0.0f, 1.0f) : 0;
+    p.Box(28, 186, kAskWide - 28, 192, kIdle, 3);
+    if (done > 0.02f) p.Box(28, 186, 28 + (kAskWide - 56) * done, 192, kPick, 3);
+}
+
 } // namespace
 
 bool DrawQuick(float width, float height, float dt) {
@@ -68,7 +100,9 @@ bool DrawQuick(float width, float height, float dt) {
     const float s = height / 1080.0f;
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     if (!v.open && (v.held >= QM_SHOW_MS || v.teach)) Pill(Pen{dl, s, 1, 0, 0}, v, width, height);
-    if (g_in <= 0) return v.open || v.held >= QM_SHOW_MS || v.teach;
+    if (v.offer) Ask(Pen{dl, s, 1, 0, 0}, v, width);
+    if (v.news[0] && v.held < QM_SHOW_MS && (v.open || !v.teach)) News(Pen{dl, s, 1, 0, 0}, v, width, height);
+    if (g_in <= 0) return v.open || v.held >= QM_SHOW_MS || v.teach || v.offer || v.news[0];
 
     const QmView &q = shown;
     const float high = kHead + static_cast<float>(QM_ROWS) * kStep + kFootHigh, ease = 1 - (1 - g_in) * (1 - g_in);

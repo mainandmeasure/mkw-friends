@@ -18,6 +18,7 @@
 static const struct {
     const char *section, *open_room, *invite, *asking, *shown, *sent, *noanswer, *old, *refused, *in_room, *in_kart, *here, *away, *none;
     const char *invites_you, *opened, *how, *add_first, *server, *version;
+    const char *join, *decline, *hop_how, *opening, *joining, *no_room, *failed, *coming, *press_open, *press_join;
 } kInvEn = {
     .section = K("invite.section", "Invite from OpenSmash Friends"),
     .open_room = K("invite.open_room", "Open a private room to invite: Online Play, Friends, Create Room."),
@@ -40,6 +41,16 @@ static const struct {
     .add_first = K("invite.add_first", "Add %s as a friend first. Then join in Online Play, Friends."),
     .server = K("invite.server", "They play on another server: %s"),
     .version = K("invite.version", "They have game version %s, you have another one."),
+    .join = K("invite.join", "Join"),
+    .decline = K("invite.decline", "Decline"),
+    .hop_how = K("invite.hop_how", "Hold Start (+), Play Together, then %s."),
+    .opening = K("invite.opening", "Opening your room... B: stop"),
+    .joining = K("invite.joining", "Joining %s... B: stop"),
+    .no_room = K("invite.no_room", "%s has no room open right now"),
+    .failed = K("invite.failed", "That did not work. Try again."),
+    .coming = K("invite.coming", "%s is hopping in"),
+    .press_open = K("invite.press_open", "Invite from here: your room opens by itself."),
+    .press_join = K("invite.press_join", "Join"),
 };
 MKWMP_STR_TABLE(kInv, kInvEn)
 #define kInv (*kInv_get_())
@@ -66,15 +77,144 @@ static int friend_on_server(const char *tag) {
     return 0;
 }
 
+// ---- one press. An invite asks (Join or Decline), a friend who hops in is let in, a press on a friend goes to them.
+enum { OFFER_MS = 20000, NOTE_MS = 6000, ASK_MS = 60000 };
+static InvitesWalk g_walk;
+static PlatLock g_one = PLAT_LOCK_INIT;                  // what follows
+static AppEvent g_offer, g_hop;                          // id "": none
+static char g_note[200], g_towards[APPBRIDGE_NAME], g_then[17];   // whom the walk goes to; whom to invite once the room is there
+static uint64_t g_offer_until, g_hop_until, g_note_until, g_then_until;
+static int g_going;                                      // a walk of ours: 1 to a friend, 2 a room of the player's own
+
+void mkwmp_invites_walk(const InvitesWalk *walk) { g_walk = *walk; }
+
+static void note(const char *format, const char *name) {  // under g_one
+    snprintf(g_note, sizeof g_note, format, name);
+    g_note_until = plat_ms() + NOTE_MS;
+}
+
+static int walk_to(int where, const char *tag, const char *name) {   // under g_one
+    if (!g_walk.go || !g_walk.go(where, tag)) return 0;
+    snprintf(g_towards, sizeof g_towards, "%s", name);
+    g_going = where == INVITES_GO_OPEN ? 2 : 1, g_offer.id[0] = 0;
+    return 1;
+}
+
+int mkwmp_invites_does(const AppFriend *f, int room) {
+    if (!f->reachable) return INVITES_DO_NOTHING;
+    if (room) return INVITES_DO_INVITE;
+    if (!g_walk.go) return INVITES_DO_NOTHING;
+    return f->tag[0] && (f->room || f->kart) ? INVITES_DO_JOIN : INVITES_DO_OPEN;
+}
+
+int mkwmp_invites_press(const char *id) {
+    static AppbridgeView v;                               // under g_one
+    int done = 0;
+    plat_lock(&g_one);
+    appbridge_view(&v);
+    for (int i = 0; v.app && i < v.n; i++) {
+        const AppFriend *f = &v.friends[i];
+        if (strcmp(f->id, id)) continue;
+        int what = mkwmp_invites_does(f, v.in_room);
+        if (what == INVITES_DO_INVITE) done = appbridge_invite(id);
+        else if (what == INVITES_DO_JOIN) {
+            done = walk_to(f->room ? INVITES_GO_JOIN : INVITES_GO_NEW, f->tag, f->name);
+            if (done && !f->room) appbridge_hop(id);      // their game opens one meanwhile
+        } else if (what == INVITES_DO_OPEN && (done = walk_to(INVITES_GO_OPEN, "", f->name))) {
+            snprintf(g_then, sizeof g_then, "%s", id);
+            g_then_until = plat_ms() + 2 * ASK_MS;
+        }
+        break;
+    }
+    plat_unlock(&g_one);
+    return done;
+}
+
+int mkwmp_invites_show(InvitesShow *out) {
+    uint64_t now = plat_ms();
+    int state = g_walk.state ? g_walk.state() : INVITES_WALK_NONE, any;
+    if (out) memset(out, 0, sizeof *out);
+    plat_lock(&g_one);
+    if (g_offer.id[0] && now >= g_offer_until) g_offer.id[0] = 0;
+    if (g_going && state != INVITES_WALK_ON) {
+        if (state == INVITES_WALK_NO_ROOM) note(kInv.no_room, g_towards);
+        else if (state == INVITES_WALK_FAILED) snprintf(g_note, sizeof g_note, "%s", kInv.failed), g_note_until = now + NOTE_MS;
+        if (state != INVITES_WALK_NONE || !in_room()) g_then[0] = 0;
+        g_going = 0;
+    }
+    int offer = g_offer.id[0] && !racing(), news = g_going || now < g_note_until;
+    any = offer || news;
+    if (out && offer) {
+        out->offer = 1, out->left = (int)(g_offer_until - now), out->whole = OFFER_MS;
+        out->join = kInv.join, out->decline = kInv.decline;
+        snprintf(out->title, sizeof out->title, kInv.invites_you, g_offer.name);
+    }
+    if (out && g_going == 1) snprintf(out->note, sizeof out->note, kInv.joining, g_towards);
+    else if (out && g_going && now >= g_note_until) snprintf(out->note, sizeof out->note, "%s", kInv.opening);
+    else if (out && news) snprintf(out->note, sizeof out->note, "%s", g_note);
+    plat_unlock(&g_one);
+    return any;
+}
+
+void mkwmp_invites_answer(int join) {
+    plat_lock(&g_one);
+    if (g_offer.id[0] && join) walk_to(INVITES_GO_JOIN, g_offer.tag, g_offer.name);
+    g_offer.id[0] = 0;
+    plat_unlock(&g_one);
+}
+
+static void one_press_tick(void) {                        // the bridge's thread, twice a second
+    uint64_t now = plat_ms();
+    char then[17] = "";
+    int room = in_room();
+    plat_lock(&g_one);
+    if (g_hop.id[0]) {
+        if (room || now >= g_hop_until) g_hop.id[0] = 0;  // (in a room they see it themselves)
+        else if (!racing() && !g_going && g_walk.open_now && g_walk.open_now() && walk_to(INVITES_GO_OPEN, "", g_hop.name)) {
+            note(kInv.coming, g_hop.name);
+            g_hop.id[0] = 0;
+        }
+    }
+    if (g_then[0] && now >= g_then_until) g_then[0] = 0;
+    if (g_then[0] && room && !(g_walk.arriving && g_walk.arriving())) memcpy(then, g_then, sizeof then), g_then[0] = 0;
+    plat_unlock(&g_one);
+    if (then[0] && !appbridge_invite(then)) {              // (the bridge has not seen the room yet)
+        plat_lock(&g_one);
+        if (!g_then[0]) memcpy(g_then, then, sizeof then);
+        plat_unlock(&g_one);
+    }
+}
+
+// 1: taken care of here, no toast
+static int one_press(const AppEvent *e, int possible) {
+    if (!g_walk.go || !possible || !e->tag[0]) return 0;
+    int64_t t[2];
+    plat_realtime(t);
+    int64_t left = (e->until - t[0]) * 1000;
+    plat_lock(&g_one);
+    if (e->opened == APPEVENT_INVITE) g_offer = *e, g_offer_until = plat_ms() + OFFER_MS;
+    else if (e->opened == APPEVENT_HOP) g_hop = *e, g_hop_until = plat_ms() + (uint64_t)(left > 0 ? left : 0);
+    else if (e->opened == APPEVENT_JOIN) walk_to(INVITES_GO_JOIN, e->tag, e->name[0] ? e->name : e->tag);
+    plat_unlock(&g_one);
+    return e->opened != APPEVENT_OPENED;
+}
+
 static void on_event(const AppEvent *e) {
     char title[200], text[240], host[200] = "";
-    snprintf(title, sizeof title, e->opened ? kInv.opened : kInv.invites_you, e->name);
+    snprintf(title, sizeof title, e->opened == APPEVENT_OPENED ? kInv.opened : e->opened == APPEVENT_HOP ? kInv.coming : kInv.invites_you, e->name);
     OnlineSnapshot s;
     online_core_snapshot(&s);
     if (s.server[0]) account_server_host(s.server, host, sizeof host);
     const char *tag = e->tag[0] ? e->tag : e->name;
-    if (e->server[0] && host[0] && strcmp(e->server, host)) snprintf(text, sizeof text, kInv.server, e->server);
+    const int same = !(e->server[0] && host[0] && strcmp(e->server, host)) && !(e->game[0] && g_version[0] && strcmp(e->game, g_version));
+    if (one_press(e, same)) {
+        if (e->opened != APPEVENT_JOIN) appbridge_sound("invite");
+        return;
+    }
+    if (e->opened == APPEVENT_HOP) return;                 // (they cannot come here, and their own game tells them)
+    if (!same && e->server[0] && host[0] && strcmp(e->server, host)) snprintf(text, sizeof text, kInv.server, e->server);
     else if (e->game[0] && g_version[0] && strcmp(e->game, g_version)) snprintf(text, sizeof text, kInv.version, e->game);
+    else if (g_walk.go) snprintf(text, sizeof text, kInv.hop_how, e->name);
     else if (e->tag[0] && !friend_on_server(e->tag)) snprintf(text, sizeof text, kInv.add_first, tag);
     else snprintf(text, sizeof text, kInv.how, tag);
     appbridge_sound(e->opened ? "opened" : "invite");
@@ -126,6 +266,7 @@ static void befriend(const AppTag *t, int n) {            // the bridge's thread
         g_done[g_done_n] = 0;
         if (g_done_n && g_done[g_done_n - 1] != '\n' && g_done_n + 1 < DONE_CAP) g_done[g_done_n++] = '\n', g_done[g_done_n] = 0;
     }
+    one_press_tick();
     friendsvc_view(&v);
     if (!v.loaded || v.busy) return;
     if (mine[0]) {                                         // how the last one ended: a failure is not the player's to read
@@ -182,9 +323,8 @@ void mkwmp_invites_build(const MkwUiBuilder *b) {
         b->text(b, MKW_UI_TONE_DIM, kInv.none);
         return;
     }
-    if (!v.in_room) b->text(b, MKW_UI_TONE_DIM, kInv.open_room);
+    if (!v.in_room) b->text(b, MKW_UI_TONE_DIM, g_walk.go ? kInv.press_open : kInv.open_room);
     const char *const said[] = {NULL, kInv.asking, kInv.shown, kInv.sent, kInv.noanswer, kInv.old, kInv.refused};
-    const char *const act[] = {kInv.invite};
     b->list_begin(b, "inv.list", NULL);
     for (int pass = 1; pass >= 0; pass--)          // those who can be reached first
         for (int i = 0; i < v.n; i++) {
@@ -194,9 +334,10 @@ void mkwmp_invites_build(const MkwUiBuilder *b) {
             snprintf(id, sizeof id, "inv.%s", f->id);
             const char *state = !strcmp(v.asked, f->id) && said[v.said] ? said[v.said]
                               : f->room ? kInv.in_room : f->kart ? kInv.in_kart : f->reachable ? kInv.here : kInv.away;
-            int can = v.in_room && f->reachable && v.said != APPBRIDGE_ASKING;
+            int does = mkwmp_invites_does(f, v.in_room), can = does && v.said != APPBRIDGE_ASKING;
+            const char *const act[] = {does == INVITES_DO_JOIN ? kInv.press_join : kInv.invite};
             if (ui_person_item(b, id, f->name, f->name, state, 0, f->reachable ? MKW_UI_TONE_OK : MKW_UI_TONE_DIM, act, can ? 1 : 0) == 2 &&
-                appbridge_invite(f->id))
+                mkwmp_invites_press(f->id))
                 ui_invalidate();
         }
     b->list_end(b);

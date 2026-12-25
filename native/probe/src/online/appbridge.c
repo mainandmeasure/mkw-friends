@@ -22,6 +22,7 @@ enum { LOOK_MS = 500, GAME_MS = 2000, APP_S = 15, ASK_S = 20, FILE_CAP = 16384, 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static AppbridgeView g_view;          // g_lock, as all below down to g_dir
 static char g_want[17], g_asked_n[17], g_version[16];
+static int g_want_hop;
 static int64_t g_asked_at;
 static char g_dir[1024];              // <the app's folder>, with the separator; written before the thread starts
 static AppbridgeHost g_host;
@@ -182,7 +183,17 @@ static void read_told(char *buf) {
                 continue;
             } else if (!strncmp(l, "invite=", 7) && fields(l + 7, f, 6) == 6 && hex16(f[0])) {
                 int64_t end = atoll(f[1]);
+                e.until = end;
                 if (end <= now || end > now + 3600 || !friend_now(f[0]) || seen('i', f[0], f[1])) continue;
+                snprintf(e.id, sizeof e.id, "%s", f[0]);
+                clean(f[2], e.tag, sizeof e.tag);
+                clean(f[3], e.server, sizeof e.server);
+                clean(f[4], e.game, sizeof e.game);
+                clean(f[5], e.name, sizeof e.name);
+                if (e.name[0] && g_host.event) g_host.event(&e);
+            } else if (!strncmp(l, "hop=", 4) && fields(l + 4, f, 6) == 6 && hex16(f[0])) {
+                e.opened = APPEVENT_HOP, e.until = atoll(f[1]);
+                if (e.until <= now || e.until > now + 600 || !friend_now(f[0]) || seen('h', f[0], f[1])) continue;
                 snprintf(e.id, sizeof e.id, "%s", f[0]);
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.server, sizeof e.server);
@@ -192,7 +203,7 @@ static void read_told(char *buf) {
             } else if (!strncmp(l, "opened=", 7) && fields(l + 7, f, 4) == 4 && hex16(f[0])) {
                 int64_t t = atoll(f[1]);
                 if (t < now - 60 || t > now + 60 || !friend_now(f[0]) || seen('o', f[0], f[1])) continue;
-                e.opened = 1;
+                e.opened = APPEVENT_OPENED;
                 snprintf(e.id, sizeof e.id, "%s", f[0]);
                 clean(f[2], e.tag, sizeof e.tag);
                 clean(f[3], e.name, sizeof e.name);
@@ -207,6 +218,27 @@ static void read_told(char *buf) {
     if (moved) g_view.said = said;
     plat_unlock(&g_lock);
     if (moved && g_host.changed) g_host.changed();
+}
+
+// The player pressed Join in the app, maybe before the game ran: done once, and not when it is old.
+static void read_go(char *buf) {
+    if ((g_host.busy && g_host.busy()) || !read_text("go.txt", buf)) return;
+    char *at = buf, *f[5];
+    int64_t now = now_s();
+    for (char *l; (l = next_line(&at));) {
+        if (strncmp(l, "join=", 5) || fields(l + 5, f, 5) != 5 || !hex16(f[0])) continue;
+        AppEvent e = {.opened = APPEVENT_JOIN, .until = atoll(f[1])};
+        if (e.until <= now || e.until > now + 600) continue;
+        if (!friend_now(f[0])) return;                      // (the list is not here yet: the file stays until it ends)
+        snprintf(e.id, sizeof e.id, "%s", f[0]);
+        clean(f[2], e.tag, sizeof e.tag);
+        clean(f[3], e.server, sizeof e.server);
+        clean(f[4], e.name, sizeof e.name);
+        drop("go.txt");
+        if (e.tag[0] && g_host.event) g_host.event(&e);
+        return;
+    }
+    drop("go.txt");
 }
 
 // Who a player of the lobby is, for the app alone: 16 hex digits made of the server's host and the id the server gave them.
@@ -263,13 +295,14 @@ static void send_ask(void) {
     unsigned char r[8];
     plat_lock(&g_lock);
     memcpy(to, g_want, sizeof to);
-    g_want[0] = 0;
+    const int hop = g_want_hop;
+    g_want[0] = 0, g_want_hop = 0;
     plat_unlock(&g_lock);
     if (!to[0]) return;
     int ok = plat_random(r, sizeof r);
     for (int i = 0; ok && i < 8; i++) snprintf(n + 2 * i, 3, "%02x", r[i]);
     if (ok) {
-        snprintf(text, sizeof text, "KART1\ntime=%lld\nn=%s\nto=%s\n", (long long)now_s(), n, to);
+        snprintf(text, sizeof text, "KART1\ntime=%lld\nn=%s\nto=%s\n%s", (long long)now_s(), n, to, hop ? "kind=hop\n" : "");
         ok = write_text("ask.txt", text);
     }
     plat_lock(&g_lock);
@@ -316,6 +349,7 @@ static void bridge(void *arg) {
         read_friends(buf);
         send_ask();
         read_told(buf);
+        read_go(buf);
         plat_event_wait(g_wake, LOOK_MS);
     }
     if (ready) drop("game.txt"), drop("ask.txt");
@@ -380,13 +414,13 @@ void appbridge_sound(const char *name) {
 #endif
 }
 
-int appbridge_invite(const char *id) {
+static int ask(const char *id, int hop) {
     int ok = 0;
     plat_lock(&g_lock);
     for (int i = 0; i < g_view.n; i++) ok |= g_view.friends[i].reachable && !strcmp(g_view.friends[i].id, id);
-    ok = ok && g_view.app && g_view.in_room && g_view.said != APPBRIDGE_ASKING;
+    ok = ok && g_view.app && (hop || g_view.in_room) && g_view.said != APPBRIDGE_ASKING;
     if (ok) {
-        snprintf(g_want, sizeof g_want, "%s", id);
+        snprintf(g_want, sizeof g_want, "%s", id), g_want_hop = hop;
         snprintf(g_view.asked, sizeof g_view.asked, "%s", id);
         g_view.said = APPBRIDGE_ASKING, g_asked_at = now_s(), g_asked_n[0] = 0;
     }
@@ -394,3 +428,6 @@ int appbridge_invite(const char *id) {
     if (ok && g_wake) plat_event_set(g_wake);
     return ok;
 }
+
+int appbridge_invite(const char *id) { return ask(id, 0); }
+int appbridge_hop(const char *id) { return ask(id, 1); }

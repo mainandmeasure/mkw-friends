@@ -30,6 +30,7 @@
 #include "setmenu.h"
 #include "vrsync.h"
 #include "coursevote.h"
+#include "roomwalk.h"
 #include "rosterhook.h"
 #include "probe.h"
 #include "uuid5.h"
@@ -2119,6 +2120,8 @@ static void install_profile_dispatch_trace(void) {
     vrsync_install(row);
     // Voice Chat and Friends' Volume in the game's own Settings (setmenu.h; its own guards; game 1.0.0)
     setmenu_install(row);
+    // One press into a friend room (roomwalk.h; its own guards; game 1.0.0)
+    roomwalk_install(row);
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
     grpc_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:

@@ -5,8 +5,8 @@
 // written here, friends.txt and told.txt by the app. No address, room id, PIN or token is in any of them. Without the
 // app (no such folder) nothing is written and nothing is shown. In the game's process only.
 //
-// An invite never joins by itself: the room's owner has to be a friend on the server, and the player joins in the
-// game's own Friends menu.
+// An invite never joins by itself: the player says yes to it. Hopping in on a friend needs no yes: confirmed friends of
+// the app only. The server lets nobody into a room who is no friend of someone in it.
 #ifndef MKWMP_ONLINE_APPBRIDGE_H
 #define MKWMP_ONLINE_APPBRIDGE_H
 
@@ -34,8 +34,10 @@ typedef struct AppTag {
     char server[128], tag[APPBRIDGE_TAG];
 } AppTag;
 
+enum { APPEVENT_INVITE, APPEVENT_OPENED, APPEVENT_HOP, APPEVENT_JOIN };   // a friend wants to hop in; the player pressed Join in the app
 typedef struct AppEvent {
-    int opened;          // 1: a friend opened a room; 0: an invite
+    int opened;          // APPEVENT_*
+    int64_t until;       // Unix seconds: it ends then (an invite, a hop, a join)
     char id[17], tag[APPBRIDGE_TAG], name[APPBRIDGE_NAME], server[128], game[16];
 } AppEvent;
 
@@ -56,4 +58,5 @@ void appbridge_view(AppbridgeView *out);         // any thread: a copy
 // player's own copy of the game. Nothing without the file, or when the app's sounds are off. Any thread, does not wait.
 void appbridge_sound(const char *name);
 int appbridge_invite(const char *id);            // any thread: 1 taken (one at a time)
+int appbridge_hop(const char *id);               // the same, from outside a room: "I am on my way, open one"
 #endif

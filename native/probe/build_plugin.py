@@ -149,7 +149,7 @@ POSIX_HTTP = POSIX_HTTP + ["plat_secret_posix.c"]
 PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
 # the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
 PLUGIN_ONLY = PLUGIN_ONLY + ["swkbdhook.c"]
-PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI + ["ui/quickmenu.c"]   # (the hold Start menu: tests/test_quickmenu.c is its test)
+PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI + ["ui/quickmenu.c", "roomwalk.c"]   # (the hold Start menu: tests/test_quickmenu.c is its test)
 # the in-game overlay (src/ingame.h): its C part (the embedded fonts), its C++ parts, and the mod's own Dear ImGui
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"

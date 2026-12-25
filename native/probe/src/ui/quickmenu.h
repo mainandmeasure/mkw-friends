@@ -35,6 +35,15 @@ typedef struct QmGate {
 int qm_gate(QmGate *g, QmPad *p, uint64_t now, int ready, int race);
 int qm_held(const QmGate *g, uint64_t now);   // for how long Start is held, ms (0: not, or not for this)
 
+// "Ana invites you": D-pad up is yes, down is no, and those two are not the game's while it is asked. What was held as it
+// came, or pressed in the first moment, is no answer. 1 yes, -1 no, 0 nothing yet.
+typedef struct QmAsk {
+    uint64_t since, was, eat;
+    int on;
+} QmAsk;
+enum { QM_ASK_MS = 700 };
+int qm_ask(QmAsk *a, QmPad *p, uint64_t now, int asked);
+
 typedef struct QmRows {
     int at, people, person, first;
 } QmRows;
@@ -55,6 +64,9 @@ typedef struct QmFriend {
 } QmFriend;
 typedef struct QmView {
     int open, held, teach;       // held: ms
+    int offer, left, whole;      // an invite is asked: ms left
+    const char *join, *decline;
+    char asks[200], news[200];
     QmRows rows;
     QmNow now;
     QmFriend friends[QM_FRIENDS];

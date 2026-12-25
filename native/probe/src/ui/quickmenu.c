@@ -80,6 +80,21 @@ int qm_gate(QmGate *g, QmPad *p, uint64_t now, int ready, int race) {
     return key;
 }
 
+int qm_ask(QmAsk *a, QmPad *p, uint64_t now, int asked) {
+    const uint64_t yes = BIT(MKW_PAD_UP), no = BIT(MKW_PAD_DOWN), in = p->buttons;
+    int answer = 0;
+    if (asked) {
+        if (!a->on) a->on = 1, a->since = now, a->was = in;
+        const uint64_t down = in & ~a->was;
+        if (now - a->since >= QM_ASK_MS) answer = down & yes ? 1 : down & no ? -1 : 0;
+        a->eat |= down & (yes | no);
+    } else a->on = 0;
+    a->was = in;
+    a->eat &= in;                // (not the game's until it is up)
+    p->buttons &= ~a->eat;
+    return answer;
+}
+
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 QmDo qm_press(QmRows *r, const QmNow *now, int key) {
@@ -126,9 +141,11 @@ QmDo qm_press(QmRows *r, const QmNow *now, int key) {
 #include "../online/appbridge.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
+#include "../roomwalk.h"
 #include "../setmenu.h"
 #include "../voice.h"
 #include "../voicefx.h"
+#include "invites.h"
 #include "page_voice.h"
 #include "strings.h"
 
@@ -138,6 +155,7 @@ static PlatLock g_lock = PLAT_LOCK_INIT;   // the gate, the rows, who was invite
 static const MkwPluginApi *g_api;
 static int (*g_racing)(void);
 static QmGate g_gate;
+static QmAsk g_ask;
 static QmRows g_rows;
 static char g_sent[8][17];
 static int g_nsent;
@@ -201,6 +219,11 @@ void quickmenu_view(QmView *o) {
     o->open = g_gate.open, o->held = qm_held(&g_gate, now), o->rows = g_rows, o->teach = now < g_teach_until;
     plat_unlock(&g_lock);
     o->hint = TR("quick.hint", "Hold Start (+): mic and friends");
+    static InvitesShow one;
+    if (mkwmp_invites_show(&one)) {
+        o->offer = one.offer && !o->open, o->left = one.left, o->whole = one.whole, o->join = one.join, o->decline = one.decline;
+        memcpy(o->asks, one.title, sizeof o->asks), memcpy(o->news, one.note, sizeof o->news);
+    }
     if (!o->open) return;
     appbridge_view(&v);
     int n = people(&v, index);
@@ -223,7 +246,7 @@ void quickmenu_view(QmView *o) {
     o->nobody = TR("quick.nobody", "Nobody is online yet");
     o->foot = TR("quick.foot", "Start (+) closes this");
     o->foot_race = TR("quick.foot_race", "Use the arrows. Start (+) closes this");
-    o->foot_people = v.in_room ? o->foot : TR("quick.room", "First: Online Play, Friends, Create Room");
+    o->foot_people = o->foot;
     if (n) snprintf(o->who_text, sizeof o->who_text, TR("quick.online", "%d online"), n);
     else snprintf(o->who_text, sizeof o->who_text, "%s", TR("quick.none", "nobody online"));
     plat_lock(&g_lock);
@@ -236,7 +259,7 @@ void quickmenu_view(QmView *o) {
         o->friends[i].here = in_voice(&room, f, &account);
         o->friends[i].muted = o->friends[i].here && voicedev_is_muted(account);
         snprintf(o->friends[i].name, sizeof o->friends[i].name, "%s", f->name);
-        if (chosen && f->room && !v.in_room) o->foot_people = TR("quick.join", "To join: Online Play, Friends");
+        const int does = chosen ? mkwmp_invites_does(f, v.in_room) : INVITES_DO_NOTHING;
         const char *line = o->friends[i].muted ? chosen ? TR("quick.unmute", "Muted. A: hear them") : TR("voice.muted", "Muted")
                          : o->friends[i].here ? chosen ? TR("quick.mute", "Here with you. A: mute") : TR("quick.here", "Here with you")
                          : asked == APPBRIDGE_ASKING ? TR("invite.asking", "Inviting...")
@@ -244,8 +267,9 @@ void quickmenu_view(QmView *o) {
                          : asked == APPBRIDGE_OLD ? TR("invite.old", "Needs a newer Friends app")
                          : asked == APPBRIDGE_REFUSED ? TR("invite.refused", "Not possible now")
                          : was_sent(f->id) ? TR("quick.invited", "Invited!")
+                         : does == INVITES_DO_JOIN ? TR("quick.hop", "Press A to hop in")
+                         : does ? TR("quick.press", "Press A to invite")
                          : f->room ? TR("invite.in_room", "In a private room")
-                         : v.in_room && g_rows.people && g_rows.person == i ? TR("quick.press", "Press A to invite")
                          : f->kart ? TR("invite.in_kart", "Playing now") : TR("quick.is_online", "Online");
         snprintf(o->friends[i].line, sizeof o->friends[i].line, "%s", line);
     }
@@ -272,7 +296,10 @@ static void act(const QmDo *d, const AppbridgeView *v, const int *index) {
             voicedev_mute(account, f->name, !voicedev_is_muted(account));
             return;
         }
-        if (!v->in_room) return;
+        if (!v->in_room) {                           // to them, or a room of one's own and the invite then
+            if (mkwmp_invites_press(id)) g_gate.open = 0;
+            return;
+        }
         int failed = !strcmp(v->asked, id) && (v->said == APPBRIDGE_NOANSWER || v->said == APPBRIDGE_REFUSED || v->said == APPBRIDGE_OLD);
         if (failed && was_sent(id)) { appbridge_invite(id); return; }
         if (!was_sent(id) && appbridge_invite(id)) snprintf(g_sent[g_nsent++ % 8], sizeof g_sent[0], "%s", id);
@@ -282,13 +309,15 @@ static void act(const QmDo *d, const AppbridgeView *v, const int *index) {
 
 static void quickmenu_filter(MkwPad *pad) {
     static AppbridgeView v;      // under g_lock
+    static InvitesShow one;      // the input thread's
     int index[QM_FRIENDS];
     if (!g_api || !pad) return;
-    int show = 0;
+    int show = 0, news = mkwmp_invites_show(&one);
     uint64_t now = plat_ms();
     plat_lock(&g_lock);
     int was = g_gate.open;
     QmPad p = {pad->buttons, pad->lx, pad->ly, pad->rx, pad->ry, pad->guide};
+    const int answer = qm_ask(&g_ask, &p, now, one.offer && !g_gate.open && ingame_quick_ready());
     int key = qm_gate(&g_gate, &p, now, ingame_quick_ready(), racing());
     if (g_gate.open && !was) {
         memset(&g_rows, 0, sizeof g_rows);
@@ -311,9 +340,11 @@ static void quickmenu_filter(MkwPad *pad) {
     }
     if (!g_taught && !g_gate.open && !g_teach_until && voice_is_online() && !racing() && ingame_quick_ready())
         g_teach_until = now + 7000;                // once: the first time online, until the menu was opened once
-    show = g_gate.open || qm_held(&g_gate, now) >= QM_SHOW_MS || now < g_teach_until;
+    show = news || g_gate.open || qm_held(&g_gate, now) >= QM_SHOW_MS || now < g_teach_until;
     plat_unlock(&g_lock);
     pad->buttons = p.buttons, pad->lx = p.lx, pad->ly = p.ly, pad->rx = p.rx, pad->ry = p.ry, pad->guide = p.guide;
+    if (answer) mkwmp_invites_answer(answer > 0);
+    roomwalk_pad(pad);
     if (show) ingame_quick_show();
 }
 

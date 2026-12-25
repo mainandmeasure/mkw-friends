@@ -47,6 +47,7 @@
 #include "crash.h"
 #include "friends.h"
 #include "guesthook.h"
+#include "roomwalk.h"
 #include "hacks.h"
 #include "ingame.h"
 #include "ui/quickmenu.h"
@@ -484,6 +485,20 @@ static int refuse(const char **message, const char *reason) {
     return 1;
 }
 
+// One press into a room, for the invites (ui/invites.h), once its hooks are in.
+static int walk_go(int where, const char *tag) {
+    return roomwalk_go(where == INVITES_GO_OPEN ? WALK_HOST : where == INVITES_GO_NEW ? WALK_JOIN_NEW : WALK_JOIN, tag);
+}
+static int walk_state(void) {
+    int s = roomwalk_state(NULL);
+    return s == WALK_WAITING || s == WALK_GOING ? INVITES_WALK_ON : s == WALK_NO_ROOM ? INVITES_WALK_NO_ROOM
+         : s == WALK_FAILED ? INVITES_WALK_FAILED : INVITES_WALK_NONE;
+}
+static void walk_ready(void) {
+    static const InvitesWalk kWalk = {walk_go, walk_state, roomwalk_free, roomwalk_arriving};
+    mkwmp_invites_walk(&kWalk);
+}
+
 MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_version, const char **message) {
     if (!api) return 1;
     // version 1's table ends with the overlay; version 2 adds the player, the language and the mod's settings
@@ -536,6 +551,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     crumb_state("recomp", "%s (plugin API %u)", api->port_version ? api->port_version : "?", (unsigned)api_version);
     crumb_state("game", "%s", api->game_version ? api->game_version : "?");
     mkwmp_invites_game(api->game_version, in_friend_room, npln_racing);
+    roomwalk_init(in_friend_room, npln_racing, walk_ready);
     winepad_start();   // under Wine only, before the runtime's input starts SDL's gamepads (at its first poll)
 
     const char *missing = !api->override_symbol ? "override_symbol" : !api->guest_symbol ? "guest_symbol"
