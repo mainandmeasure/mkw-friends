@@ -49,7 +49,9 @@ static long long now(void) {
 static void put(const char *name, const char *text) {
     char path[1000];
     snprintf(path, sizeof path, "%s%s", g_dir, name);
-    assert(plat_write_private(path, text, strlen(text)));
+    int done = 0;
+    for (int i = 0; i < 50 && !(done = plat_write_private(path, text, strlen(text))); i++) plat_sleep_ms(10);   // (the bridge may be reading it)
+    assert(done);
 }
 static int get(const char *name, char *out, size_t cap) {
     char path[1000];
