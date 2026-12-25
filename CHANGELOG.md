@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.21+friends.5 — not released
+
+- **An invite comes with Join and Decline, in the game.** D-pad up joins, D-pad down declines. Join takes you from wherever you are, out of a race too, through the menus and into your friend's room by itself.
+- **Hop in on a friend who is online.** Hold Start (+), Play Together, pick them, A. Nobody has to approve it. When they have no room open, theirs opens by itself as soon as they are in the menus or in free roam alone, never in the middle of a cup or race.
+- **Invite from anywhere:** without a room, yours opens first and the invite goes out by itself. B stops all of this on the way.
+- A room's lobby is the game's own free roam, for up to 24 players: everyone in the room is on the road and on the map, and the race is chosen from there.
+- **Game files not found:** a wrong path is also corrected when the game is started straight into play, and the game opens again. When no folder fits, it asks for it, once.
+- A version you went back from does not install itself again. The next one does.
+- Join and Hop In in the OpenSmash Friends app open Mario Kart and go to that room. That, and hopping in on a friend without a room, need the newest OpenSmash Friends on both PCs.
+- Tested on one PC with two copies of the game, not yet between two PCs.
+
 ## 2.0.21+friends.4 — 2026-12-24
 
 - **Hold Start (+) for two seconds, anywhere in the game:** My Mic, Microphone (choose which one), Friends' Volume, Funny Voices, Hear Friends and Play Together. A short press still pauses. In an online race you keep driving: the menu uses only the D-pad.
