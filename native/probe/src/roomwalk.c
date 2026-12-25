@@ -62,6 +62,7 @@ static void (*g_ready)(void);
 static uint64_t g_orig[N_COUNT], g_orig_frame;
 static volatile uint64_t g_at[N_COUNT], g_since[N_COUNT];   // the node that was entered last, and when
 static int32_t g_on;
+static int32_t g_is_free, g_is_arriving;                    // for the other threads: only the game's own reads its nodes
 
 static PlatLock g_lock = PLAT_LOCK_INIT;                    // what follows
 static int g_what, g_state, g_returned, g_chosen, g_warned, g_tries, g_new;
@@ -137,10 +138,11 @@ static void step(uint64_t command, uint64_t now) {
     if (in && !g_chosen && g_what == WALK_HOST) { end(WALK_THERE, "in a room already"); return; }
     if (in && g_chosen && g_since[N_PARTS] > g_chosen_at && !runs(N_PARTS)) { end(WALK_THERE, "in the room"); return; }
     int menu = 0;
-    for (int i = 0; i < N_FREE_RUN; i++) menu |= runs(i);
+    // (the choice of driver of a cup, or a room's settings the player was at: left as anything else is, not a menu of the walk)
+    for (int i = 0; i < N_FREE_RUN; i++) menu |= (g_chosen || (i != N_PARTS && i != N_TARGET && i != N_CREATE)) && runs(i);
     if (menu || !g_menu_at) g_menu_at = now;
-    if (runs(N_PARTS)) {
-        if (g_chosen && now - g_since[N_PARTS] > SETTLE_MS) press(MKW_PAD_A, now, 700);
+    if (g_chosen && runs(N_PARTS)) {
+        if (now - g_since[N_PARTS] > SETTLE_MS) press(MKW_PAD_A, now, 700);
         return;
     }
     if (g_chosen && (runs(N_TARGET) || runs(N_CREATE))) {
@@ -217,11 +219,15 @@ static void enter6(Cpu *c) { entered(6, c); }
 static void enter7(Cpu *c) { entered(7, c); }
 static const GuestFn kEnter[N_COUNT] = {enter0, enter1, enter2, enter3, enter4, enter5, enter6, enter7};
 
+static int free_now(void);
 static void hook_frame(Cpu *c) {
+    static uint64_t told;
     uint64_t node = c->x[0];
     if (plat_load(&g_on) == 1 && rd64(node) == GUEST_MAIN(kCommandSlot - NAME_AT)) {
+        const uint64_t now = plat_ms();
+        if (now - told >= 100) told = now, plat_store(&g_is_free, free_now()), plat_store(&g_is_arriving, runs(N_PARTS));
         plat_lock(&g_lock);
-        if (g_what) step(node, plat_ms());
+        if (g_what) step(node, now);
         plat_unlock(&g_lock);
     }
     guesthook_original(c, g_orig_frame);
@@ -285,10 +291,10 @@ int roomwalk_state(int *what) {
     return s;
 }
 
-int roomwalk_arriving(void) { return plat_load(&g_on) == 1 && runs(N_PARTS); }
+int roomwalk_arriving(void) { return plat_load(&g_is_arriving); }
+int roomwalk_free(void) { return plat_load(&g_is_free); }
 
-int roomwalk_free(void) {
-    if (plat_load(&g_on) != 1) return 0;
+static int free_now(void) {                                // the game's thread
     if (runs(N_TITLE) || runs(N_TITLE_WAIT) || runs(N_LOBBY)) return 1;
     // free roam alone goes on straight from the title menu; every cup, race and battle has its choice of driver in between, and
     // a room was in the online menu (its waiting room is free roam too)

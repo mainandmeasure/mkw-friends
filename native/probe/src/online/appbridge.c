@@ -221,8 +221,22 @@ static void read_told(char *buf) {
 }
 
 // The player pressed Join in the app, maybe before the game ran: done once, and not when it is old.
+static void take(const char *from, const char *to) {     // a rename over what is there; nothing when `from` is not
+#ifdef _WIN32
+    static wchar_t a[1100], b[1100];                      // the bridge's thread
+    if (MultiByteToWideChar(CP_UTF8, 0, from, -1, a, 1100) && MultiByteToWideChar(CP_UTF8, 0, to, -1, b, 1100)) MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING);
+#else
+    (void)!rename(from, to);
+#endif
+}
+
 static void read_go(char *buf) {
-    if ((g_host.busy && g_host.busy()) || !read_text("go.txt", buf)) return;
+    if (g_host.busy && g_host.busy()) return;
+    // (taken under a name of its own: one that the app writes meanwhile is read next, and the newest counts)
+    char from[1100], to[1100];
+    snprintf(from, sizeof from, "%skart/go.txt", g_dir), snprintf(to, sizeof to, "%skart/go.now", g_dir);
+    take(from, to);
+    if (!read_text("go.now", buf)) return;
     char *at = buf, *f[5];
     int64_t now = now_s();
     for (char *l; (l = next_line(&at));) {
@@ -234,11 +248,11 @@ static void read_go(char *buf) {
         clean(f[2], e.tag, sizeof e.tag);
         clean(f[3], e.server, sizeof e.server);
         clean(f[4], e.name, sizeof e.name);
-        drop("go.txt");
+        drop("go.now");
         if (e.tag[0] && g_host.event) g_host.event(&e);
         return;
     }
-    drop("go.txt");
+    drop("go.now");
 }
 
 // Who a player of the lobby is, for the app alone: 16 hex digits made of the server's host and the id the server gave them.

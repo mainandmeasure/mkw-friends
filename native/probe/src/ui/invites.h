@@ -30,10 +30,10 @@ struct AppFriend;
 int mkwmp_invites_does(const struct AppFriend *f, int in_room);   // what a press on that friend does
 int mkwmp_invites_press(const char *id);                          // does it. 1: taken
 typedef struct InvitesShow {
-    int offer, left, whole;                            // someone asks: ms left of the whole time
+    int offer, left, whole;                            // someone asks: which offer (0 none), ms left of the whole time
     const char *join, *decline;
     char title[200], note[200];                        // note: one line of news, "" none
 } InvitesShow;
 int mkwmp_invites_show(InvitesShow *out);              // out may be NULL. 1: there is something to show
-void mkwmp_invites_answer(int join);
+void mkwmp_invites_answer(int offer, int join);        // offer: as it was shown
 #endif

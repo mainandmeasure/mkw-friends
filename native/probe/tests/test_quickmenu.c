@@ -113,6 +113,7 @@ int main(void) {
         CHECK(!ASK(0, 8, 0) && !ASK(0, 8, 1) && !ASK(down, 100, 1) && !p.buttons);   // too soon to be meant
         CHECK(!ASK(0, 8, 1) && ASK(down, 700, 1) == -1);
         CHECK(!ASK(down, 8, 1));
+        CHECK(!ASK(0, 8, 2) && !ASK(up, 100, 2) && !ASK(0, 8, 2) && ASK(up, 700, 2) == 1);   // another's took its place: read it first
     }
     {
         const uint16_t name[8] = {'T', 'e', 's', 't', 'O', 'n', 'e', 0};

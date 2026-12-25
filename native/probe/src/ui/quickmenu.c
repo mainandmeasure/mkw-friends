@@ -84,7 +84,7 @@ int qm_ask(QmAsk *a, QmPad *p, uint64_t now, int asked) {
     const uint64_t yes = BIT(MKW_PAD_UP), no = BIT(MKW_PAD_DOWN), in = p->buttons;
     int answer = 0;
     if (asked) {
-        if (!a->on) a->on = 1, a->since = now, a->was = in;
+        if (a->on != asked) a->on = asked, a->since = now, a->was = in;
         const uint64_t down = in & ~a->was;
         if (now - a->since >= QM_ASK_MS) answer = down & yes ? 1 : down & no ? -1 : 0;
         a->eat |= down & (yes | no);
@@ -317,7 +317,7 @@ static void quickmenu_filter(MkwPad *pad) {
     plat_lock(&g_lock);
     int was = g_gate.open;
     QmPad p = {pad->buttons, pad->lx, pad->ly, pad->rx, pad->ry, pad->guide};
-    const int answer = qm_ask(&g_ask, &p, now, one.offer && !g_gate.open && ingame_quick_ready());
+    const int answer = qm_ask(&g_ask, &p, now, !g_gate.open && ingame_quick_ready() ? one.offer : 0);
     int key = qm_gate(&g_gate, &p, now, ingame_quick_ready(), racing());
     if (g_gate.open && !was) {
         memset(&g_rows, 0, sizeof g_rows);
@@ -343,7 +343,7 @@ static void quickmenu_filter(MkwPad *pad) {
     show = news || g_gate.open || qm_held(&g_gate, now) >= QM_SHOW_MS || now < g_teach_until;
     plat_unlock(&g_lock);
     pad->buttons = p.buttons, pad->lx = p.lx, pad->ly = p.ly, pad->rx = p.rx, pad->ry = p.ry, pad->guide = p.guide;
-    if (answer) mkwmp_invites_answer(answer > 0);
+    if (answer) mkwmp_invites_answer(one.offer, answer > 0);
     roomwalk_pad(pad);
     if (show) ingame_quick_show();
 }

@@ -174,7 +174,10 @@ static void test_one_press(void) {
         plat_store(&g_race, 1);
         assert(!asks());                                    // never over a race
         plat_store(&g_race, 0);
-        mkwmp_invites_answer(join);
+        assert(mkwmp_invites_show(&s));
+        mkwmp_invites_answer(s.offer - 1, 1);               // an answer to an offer that is gone answers nothing
+        assert(asks() && plat_load(&g_went) == -1);
+        mkwmp_invites_answer(s.offer, join);
         assert(!asks() && plat_load(&g_went) == (join ? INVITES_GO_JOIN : -1));
     }
     assert(!strcmp(g_went_tag, "Ana") && fake_ui_count(MKW_UI_TOAST) == toasts);
@@ -204,6 +207,7 @@ static void test_one_press(void) {
     plat_store(&g_room, 7), plat_store(&g_walking, 0);
     WAIT((one(0, 0), get("kart/ask.txt", text, sizeof text)));
     assert(strstr(text, "\nto=00000000000000AA\n") && !strstr(text, "kind="));
+    assert(sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1);
     // a friend hops in: a room opens as soon as it takes nothing from the player, not when there is one already
     plat_store(&g_went, -1), plat_store(&g_room, 0), mkwmp_invites_show(NULL);
     snprintf(line, sizeof line, "KART1\nhop=00000000000000AA|%lld|Ana||1.0.0|Ana from Smash\nhop=0000000000000099|%lld|Bo||1.0.0|Bo\n", now() + 60, now() + 61);
@@ -218,6 +222,20 @@ static void test_one_press(void) {
     snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() + 60);
     put("kart/go.txt", line);
     WAIT((one(1, 1), plat_load(&g_went) == INVITES_GO_JOIN && !get("kart/go.txt", text, sizeof text)));
+    // the same on a friend in the game without a room: theirs is asked for
+    plat_store(&g_went, -1), plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
+    snprintf(path, sizeof path, "%skart/ask.txt", g_dir);
+    plat_remove(path);
+    for (int i = 0; i < 4; i++) one(1, 0), plat_sleep_ms(400);
+    snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() + 60);
+    put("kart/go.txt", line);
+    plat_store(&g_walking, INVITES_WALK_ON);
+    WAIT((one(1, 0), plat_load(&g_went) == INVITES_GO_NEW));
+    plat_sleep_ms(1200);
+    assert(!get("kart/ask.txt", text, sizeof text));        // (the invite from before still waits for its answer)
+    snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
+    put("kart/told.txt", line);
+    WAIT((one(1, 0), get("kart/ask.txt", text, sizeof text) && strstr(text, "\nkind=hop\n")));
     snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() - 1);
     plat_store(&g_went, -1);
     put("kart/go.txt", line);
