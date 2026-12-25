@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
-## 2.0.21+friends.5 — not released
+## 2.0.21+friends.5 — 2026-12-25
 
 - **An invite comes with Join and Decline, in the game.** D-pad up joins, D-pad down declines. Join takes you from wherever you are, out of a race too, through the menus and into your friend's room by itself.
 - **Hop in on a friend who is online.** Hold Start (+), Play Together, pick them, A. Nobody has to approve it. When they have no room open, theirs opens by itself as soon as they are in the menus or in free roam alone, never in the middle of a cup or race.
