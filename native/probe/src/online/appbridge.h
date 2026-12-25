@@ -34,7 +34,7 @@ typedef struct AppTag {
     char server[128], tag[APPBRIDGE_TAG];
 } AppTag;
 
-enum { APPEVENT_INVITE, APPEVENT_OPENED, APPEVENT_HOP, APPEVENT_JOIN };   // a friend wants to hop in; the player pressed Join in the app
+enum { APPEVENT_INVITE, APPEVENT_OPENED, APPEVENT_HOP, APPEVENT_JOIN, APPEVENT_JOIN_NEW };   // a friend wants to hop in; the player pressed Join in the app
 typedef struct AppEvent {
     int opened;          // APPEVENT_*
     int64_t until;       // Unix seconds: it ends then (an invite, a hop, a join)

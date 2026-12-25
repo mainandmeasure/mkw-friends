@@ -227,7 +227,7 @@ static void hook_frame(Cpu *c) {
         const uint64_t now = plat_ms();
         if (now - told >= 100) told = now, plat_store(&g_is_free, free_now()), plat_store(&g_is_arriving, runs(N_PARTS));
         plat_lock(&g_lock);
-        if (g_what) step(node, now);
+        if (g_what) step(node, plat_ms());                 // (under the lock: never before a time that was noted under it)
         plat_unlock(&g_lock);
     }
     guesthook_original(c, g_orig_frame);

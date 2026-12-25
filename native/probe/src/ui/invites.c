@@ -187,7 +187,6 @@ void mkwmp_invites_answer(int offer, int join) {
 
 static void one_press_tick(void) {                        // the bridge's thread, twice a second
     uint64_t now = plat_ms();
-    char then[17] = "";
     int room = in_room();
     plat_lock(&g_one);
     if (g_hop.id[0]) {
@@ -206,32 +205,31 @@ static void one_press_tick(void) {                        // the bridge's thread
             if (v.friends[i].room && !strcmp(v.friends[i].id, g_opens) && walk()->opened) walk()->opened(), g_opens[0] = 0;
     }
     if (g_then[0] && now >= g_then_until) g_then[0] = 0;
-    if (g_then[0] && room && !(walk()->arriving && walk()->arriving())) memcpy(then, g_then, sizeof then), g_then[0] = 0;
+    if (g_then[0] && room && !(walk()->arriving && walk()->arriving()) && appbridge_invite(g_then)) g_then[0] = 0;   // (0: the bridge has not seen the room yet)
     plat_unlock(&g_one);
-    if (then[0] && !appbridge_invite(then)) {              // (the bridge has not seen the room yet)
-        plat_lock(&g_one);
-        if (!g_then[0]) memcpy(g_then, then, sizeof then);
-        plat_unlock(&g_one);
-    }
 }
 
 // 1: taken care of here, no toast
 static int one_press(const AppEvent *e, int possible) {
     if (!walk()->go || !possible || !e->tag[0]) return 0;
+    plat_lock(&g_one);
     int64_t t[2];
     plat_realtime(t);
-    int64_t left = (e->until - t[0]) * 1000;
-    plat_lock(&g_one);
+    int64_t left = (e->until - t[0]) * 1000 - t[1] / 1000000;
     if (e->opened == APPEVENT_INVITE) {
         g_offer = *e, g_offer_n++;
         g_offer_until = plat_ms() + (uint64_t)(left < 0 ? 0 : left < OFFER_MS ? left : OFFER_MS);
     }
     else if (e->opened == APPEVENT_HOP) g_hop = *e, g_hop_until = plat_ms() + (uint64_t)(left > 0 ? left : 0);
-    else if (e->opened == APPEVENT_JOIN) {                // (Join or Hop In in the app)
+    else if (e->opened == APPEVENT_JOIN || e->opened == APPEVENT_JOIN_NEW) {                // (Join or Hop In in the app)
         static AppbridgeView v;                           // under g_one
-        int without = 0;
+        int without = e->opened == APPEVENT_JOIN_NEW;     // (the app knows it before the list here says so)
         appbridge_view(&v);
-        for (int i = 0; i < v.n; i++) without |= !strcmp(v.friends[i].id, e->id) && v.friends[i].kart && !v.friends[i].room;
+        for (int i = 0; i < v.n; i++) {
+            if (strcmp(v.friends[i].id, e->id)) continue;
+            if (v.friends[i].room) without = 0;
+            else if (v.friends[i].kart) without = 1;
+        }
         go_to(e->id, e->tag, e->name[0] ? e->name : e->tag, !without);
     }
     plat_unlock(&g_one);
@@ -247,7 +245,7 @@ static void on_event(const AppEvent *e) {
     const char *tag = e->tag[0] ? e->tag : e->name;
     const int same = !(e->server[0] && host[0] && strcmp(e->server, host)) && !(e->game[0] && g_version[0] && strcmp(e->game, g_version));
     if (one_press(e, same)) {
-        if (e->opened != APPEVENT_JOIN) appbridge_sound("invite");
+        if (e->opened != APPEVENT_JOIN && e->opened != APPEVENT_JOIN_NEW) appbridge_sound("invite");
         return;
     }
     if (e->opened == APPEVENT_HOP) return;                 // (they cannot come here, and their own game tells them)

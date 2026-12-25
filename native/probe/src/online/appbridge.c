@@ -240,8 +240,9 @@ static void read_go(char *buf) {
     char *at = buf, *f[5];
     int64_t now = now_s();
     for (char *l; (l = next_line(&at));) {
-        if (strncmp(l, "join=", 5) || fields(l + 5, f, 5) != 5 || !hex16(f[0])) continue;
-        AppEvent e = {.opened = APPEVENT_JOIN, .until = atoll(f[1])};
+        const int hop = !strncmp(l, "hop=", 4);             // (that friend had no room when it was pressed)
+        if ((!hop && strncmp(l, "join=", 5)) || fields(l + (hop ? 4 : 5), f, 5) != 5 || !hex16(f[0])) continue;
+        AppEvent e = {.opened = hop ? APPEVENT_JOIN_NEW : APPEVENT_JOIN, .until = atoll(f[1])};
         if (e.until <= now || e.until > now + 600) continue;
         if (!friend_now(f[0])) return;                      // (the list is not here yet: the file stays until it ends)
         snprintf(e.id, sizeof e.id, "%s", f[0]);
