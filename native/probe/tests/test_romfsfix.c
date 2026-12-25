@@ -87,7 +87,7 @@ static const char *with(int k, const char *fmt, const char *path) { return snpri
 #define OLD "D:\\Games\\Nowhere at all\\base\\romfs"
 #define LF "romfs = %s\nfullscreen = 1\n# romfs = no\nmods = mkwmp\nhdr=auto\n"
 
-static int g_spawned, g_asked;
+static int g_spawned, g_asked, g_refuse;
 static char g_args[300];
 static MkwUiAsk g_ask;
 static char g_answer[2][ROMFS_PATH];
@@ -99,8 +99,8 @@ static int spawn(const char *exe, const char *args) {
 static int ask(void *ctx, const MkwUiAsk *a) {
     (void)ctx;
     g_ask = *a, g_asked++;
-    for (int i = 0; i < 2; i++) snprintf(g_answer[i], ROMFS_PATH, "%s", a->answers[i]);
-    return a->n_answers == 2;
+    for (int i = 0; i < 2; i++) snprintf(g_answer[i], ROMFS_PATH, "%s", i < (int)a->n_answers ? a->answers[i] : "");
+    return !g_refuse;
 }
 static int toast(const char *what) {
     static char t[65536];
@@ -222,6 +222,13 @@ int main(int argc, char **argv) {
     assert(ini(with(1, LF, at("mkw-recomp" S "romfs"))) && copies(g_b[0]) == 1);
 
     fresh(with(0, LF, OLD)), ui.mod_dir = g_mod;
+#ifdef _WIN32
+    assert(mkwmp_romfs_start(&ui) == ROMFS_NONE && ini(g_b[0]) && g_asked == 2 && !strcmp(g_answer[0], "Choose Folder") && !g_answer[1][0]);
+    assert(!toast("Put the romfs folder beside"));
+    g_ask.answer(g_ask.user, "romfs-none", -1);          // Cancel: nothing opens, nothing changes
+    assert(ini(g_b[0]) && !copies(""));
+#endif
+    g_refuse = 1;                                        // a runtime that cannot ask: it is said
     assert(mkwmp_romfs_start(&ui) == ROMFS_NONE && ini(g_b[0]) && toast("Put the romfs folder beside"));
     mkwmp_ui_stop();
     printf("the start screen: repaired and opened again, asked, told\ntest_romfsfix: ALL PASS\n");
