@@ -227,8 +227,7 @@ static int one_press(const AppEvent *e, int possible) {
         appbridge_view(&v);
         for (int i = 0; i < v.n; i++) {
             if (strcmp(v.friends[i].id, e->id)) continue;
-            if (v.friends[i].room) without = 0;
-            else if (v.friends[i].kart) without = 1;
+            without |= v.friends[i].kart && !v.friends[i].room;
         }
         go_to(e->id, e->tag, e->name[0] ? e->name : e->tag, !without);
     }

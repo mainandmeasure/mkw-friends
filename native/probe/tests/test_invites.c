@@ -236,13 +236,13 @@ static void test_one_press(void) {
     snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
     put("kart/told.txt", line);
     WAIT((one(1, 0), get("kart/ask.txt", text, sizeof text) && strstr(text, "\nkind=hop\n")));
-    // hop= is the app's word that there is no room, before the list here says that they play; a room that is there counts more
+    // hop= is the app's word that there is no room, before the list here says that they play, or that their room is closed
     for (int room = 0; room < 2; room++) {
         for (int i = 0; i < 4; i++) one(room, room), plat_sleep_ms(400);
         plat_store(&g_went, -1);
         snprintf(line, sizeof line, "KART1\nhop=00000000000000AA|%lld|Ana||Ana from Smash\n", now() + 60);
         put("kart/go.txt", line);
-        WAIT((one(room, room), plat_load(&g_went) == (room ? INVITES_GO_JOIN : INVITES_GO_NEW)));
+        WAIT((one(room, room), plat_load(&g_went) == INVITES_GO_NEW));
     }
     snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() - 1);
     plat_store(&g_went, -1);
