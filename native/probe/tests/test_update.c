@@ -236,7 +236,17 @@ int main(int argc, char **argv) {
     assert(update_watch(3600));
     plat_sleep_ms(2500);
     assert(g_spawns == 0 && settled().state == UPDATE_AVAILABLE);
+    // the player went back from that version: it does not come again by itself, until that is no longer so
+    char undone[1000];
+    snprintf(undone, sizeof undone, "%s" SEP ".." SEP ".." SEP ".mkwmp-update" SEP "backup", g_mod);
+    assert(plat_mkdirs(undone));
+    strcat(undone, SEP "manifest.txt.undone");
+    static const char kUndone[] = "mkwmp-update 1\nfrom 1.0.0+friends.1\nto 1.0.0+friends.10\nR m mod.json\ndone\n";
+    assert(plat_write_private(undone, kUndone, sizeof kUndone - 1));
     g_racing = 0;
+    plat_sleep_ms(5000);
+    assert(g_spawns == 0 && settled().state == UPDATE_AVAILABLE && settled().can_install);
+    plat_remove(undone);
     for (uint64_t end = plat_ms() + 15000; plat_ms() < end && !g_spawns; plat_sleep_ms(20)) {}
     plat_sleep_ms(200);
     char later[200];
