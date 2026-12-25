@@ -269,8 +269,10 @@ static void test_one_press(void) {
     snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
     put("kart/told.txt", line);
     WAIT((one(1, 1), get("kart/ask.txt", text, sizeof text) && strstr(text, "\nkind=hop\n")));
-    assert(!plat_load(&g_opened));
-    WAIT((one(1, 0), plat_sleep_ms(600), one(1, 1), plat_load(&g_opened)));
+    for (int i = 0; i < 18; i++) one(1, 1), plat_sleep_ms(400);
+    assert(!plat_load(&g_opened));                          // (however long the old list stays)
+    for (int i = 0; i < 4; i++) one(1, 0), plat_sleep_ms(400);
+    WAIT((one(1, 1), plat_load(&g_opened)));
     plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
     snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() - 1);
     plat_store(&g_went, -1);
