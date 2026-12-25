@@ -722,6 +722,19 @@ void update_set_auto(int on) {
 static int (*g_busy)(void);
 void update_set_busy(int (*busy)(void)) { g_busy = busy; }
 
+// The player went back from this version (the updater's --rollback keeps what it undid as manifest.txt.undone, until the next
+// update takes the backup's place): it does not come again by itself. The page's button still installs it, and a newer one comes.
+static int went_back_from(const char *version) {
+    char path[800], text[400], line[64];
+    if (!game_path(path, sizeof path, WORK_DIR SEP "backup" SEP "manifest.txt.undone")) return 0;
+    long n = plat_read_file(path, text, sizeof text - 1);   // (its first lines: what it is, from, to)
+    if (n <= 0) return 0;
+    text[n] = 0;
+    snprintf(line, sizeof line, "\nto %s", version);
+    const char *at = strstr(text, line);
+    return at && (at[strlen(line)] == '\n' || at[strlen(line)] == '\r');
+}
+
 static void install_alone(void) {
     static char tried[48];   // (the core's one worker; one try for each version and run: after it the page has the button)
     plat_lock_shared(&g_lock);
@@ -730,6 +743,12 @@ static void install_alone(void) {
     snprintf(latest, sizeof latest, "%s", S.latest);
     plat_unlock_shared(&g_lock);
     if (!can || !g_mod_dir[0] || !update_auto() || (g_busy && g_busy())) return;
+    if (went_back_from(latest)) {
+        static char told[48];
+        if (strcmp(told, latest)) online_core_log("update: the player went back from %s: it is not installed again by itself", latest);
+        snprintf(told, sizeof told, "%s", latest);
+        return;
+    }
     snprintf(tried, sizeof tried, "%s", latest);
     online_core_log("update: %s installs itself%s", latest, g_in_game ? " when the game is closed" : "");
     install(1);
