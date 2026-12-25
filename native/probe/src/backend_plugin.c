@@ -48,6 +48,7 @@
 #include "friends.h"
 #include "guesthook.h"
 #include "roomwalk.h"
+#include "romfsfix.h"
 #include "hacks.h"
 #include "ingame.h"
 #include "ui/quickmenu.h"
@@ -485,6 +486,37 @@ static int refuse(const char **message, const char *reason) {
     return 1;
 }
 
+// The game started straight in (--play, a shortcut, a launcher) with a broken path to the game files ends right after this
+// with no window and no word. The mod is loaded before that: a path that can be corrected is, and the game starts once
+// more; one that cannot opens the start screen, whose page says it and has the folder to choose. Once: the next process
+// knows it was tried.
+static void romfs_before_play(const char *mod_dir) {
+#ifdef _WIN32
+    static char old[ROMFS_PATH], found[ROMFS_FOUND][ROMFS_PATH];
+    char exe[1024], pid[16], line[2400];
+    if (plat_getenv("MKWMP_ROMFS_TRIED", NULL, 0)) return;
+    if (!WideCharToMultiByte(CP_UTF8, 0, GetCommandLineW(), -1, line, sizeof line, NULL, NULL)) return;
+    if (strstr(line, "--romfs") || strstr(line, "--nup")) return;          // the player's own word
+    RomfsFix r = romfsfix_check(mod_dir, old, found);
+    if (r == ROMFS_KEPT || !plat_exe_path(exe, sizeof exe, "mkw.exe")) return;
+    mkwmp_log("game files: %s does not work: %s", old[0] ? old : "(none)", r == ROMFS_FIXED ? "corrected, the game starts again" : "the start screen opens");
+    plat_setenv("MKWMP_ROMFS_TRIED", "1");
+    snprintf(pid, sizeof pid, "%lu", plat_process_id());
+    const char *args = "--launcher";
+    if (r == ROMFS_FIXED) {                                                // the same start once more, after this one ended
+        plat_setenv("MKW_RESTARTED_FROM", pid);
+        const char *p = line;
+        if (*p == '"') p = strchr(p + 1, '"') ? strchr(p + 1, '"') + 1 : p + strlen(p);
+        else p += strcspn(p, " \t");
+        args = p + strspn(p, " \t");
+    } else plat_setenv("MKW_LAUNCHED", NULL), plat_setenv("MKW_NO_LAUNCHER", NULL), plat_setenv("MKW_FROM_START", NULL);
+    AllowSetForegroundWindow(ASFW_ANY);
+    if (plat_spawn(exe, args)) ExitProcess(0);
+#else
+    (void)mod_dir;
+#endif
+}
+
 // One press into a room, for the invites (ui/invites.h), once its hooks are in.
 static int walk_go(int where, const char *tag) {
     return roomwalk_go(where == INVITES_GO_OPEN ? WALK_HOST : where == INVITES_GO_NEW ? WALK_JOIN_NEW : WALK_JOIN, tag);
@@ -495,7 +527,7 @@ static int walk_state(void) {
          : s == WALK_FAILED ? INVITES_WALK_FAILED : INVITES_WALK_NONE;
 }
 static void walk_ready(void) {
-    static const InvitesWalk kWalk = {walk_go, walk_state, roomwalk_free, roomwalk_arriving};
+    static const InvitesWalk kWalk = {walk_go, walk_state, roomwalk_free, roomwalk_arriving, roomwalk_opened};
     mkwmp_invites_walk(&kWalk);
 }
 
@@ -543,6 +575,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
                  api->game_version);
         return refuse(message, reason);
     }
+    romfs_before_play(api->mod_dir);
     // Crash records (crash.h): <game folder>\mkwmp-crash.log and a minidump, for a report. Installed when the game first
     // goes online, not here: offline play has none of the mod's handlers in the way of the game's faults (the runtime's
     // own reporter, logs/mkw.log, covers it). The breadcrumbs below are kept from the start for that record.

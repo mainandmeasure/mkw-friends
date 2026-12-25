@@ -307,7 +307,6 @@
  "quick.nobody": "Nog niemand online",
  "quick.foot": "Start (+) sluit dit",
  "quick.foot_race": "Gebruik de pijltjes. Start (+) sluit dit",
- "quick.room": "Eerst: Online spelen, Vrienden, Kamer maken",
  "quick.online": "%d online",
  "quick.none": "niemand online",
  "quick.invited": "Uitgenodigd!",
@@ -318,5 +317,18 @@
  "quick.mute": "Hier bij jou. A: dempen",
  "quick.unmute": "Gedempt. A: weer horen",
  "quick.here": "Hier bij jou",
- "quick.join": "Meedoen: Online spelen, Vrienden"
+ "invite.join": "Meedoen",
+ "invite.decline": "Weigeren",
+ "invite.hop_how": "Houd Start (+) ingedrukt, Samen spelen, dan %s.",
+ "invite.opening": "Je kamer gaat open... B: stop",
+ "invite.joining": "Je gaat naar %s... B: stop",
+ "invite.no_room": "%s heeft nu geen kamer open",
+ "invite.failed": "Dat lukte niet. Probeer het opnieuw.",
+ "invite.coming": "%s komt erbij",
+ "invite.press_open": "Nodig hier uit: je kamer gaat vanzelf open.",
+ "invite.press_join": "Meedoen",
+ "quick.hop": "Druk op A om mee te doen",
+ "romfs.ask_text": "Kies de map romfs met de spelbestanden. Dit hoeft maar één keer.",
+ "romfs.choose": "Map kiezen",
+ "romfs.wrong_text": "De spelbestanden staan niet in die map. Kies de map romfs."
 }

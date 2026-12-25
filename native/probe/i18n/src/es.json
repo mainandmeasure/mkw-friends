@@ -307,7 +307,6 @@
  "quick.nobody": "Aún no hay nadie en línea",
  "quick.foot": "Start (+) cierra esto",
  "quick.foot_race": "Usa las flechas. Start (+) cierra esto",
- "quick.room": "Primero: Jugar en línea, Amigos, Crear sala",
  "quick.online": "%d en línea",
  "quick.none": "nadie en línea",
  "quick.invited": "¡Invitado!",
@@ -318,5 +317,18 @@
  "quick.mute": "Aquí contigo. A: silenciar",
  "quick.unmute": "Silenciado. A: oírle",
  "quick.here": "Aquí contigo",
- "quick.join": "Para unirte: Jugar en línea, Amigos"
+ "invite.join": "Unirse",
+ "invite.decline": "Rechazar",
+ "invite.hop_how": "Mantén Start (+), Jugar juntos y elige a %s.",
+ "invite.opening": "Abriendo tu sala... B: parar",
+ "invite.joining": "Uniéndote a %s... B: parar",
+ "invite.no_room": "%s no tiene ninguna sala abierta ahora",
+ "invite.failed": "No ha funcionado. Inténtalo de nuevo.",
+ "invite.coming": "%s se une a ti",
+ "invite.press_open": "Invita desde aquí: tu sala se abre sola.",
+ "invite.press_join": "Unirse",
+ "quick.hop": "Pulsa A para unirte",
+ "romfs.ask_text": "Elige la carpeta romfs que contiene los archivos del juego. Solo hay que hacerlo una vez.",
+ "romfs.choose": "Elegir carpeta",
+ "romfs.wrong_text": "Los archivos del juego no están en esa carpeta. Elige la carpeta romfs."
 }

@@ -307,7 +307,6 @@
  "quick.nobody": "Personne en ligne pour l'instant",
  "quick.foot": "Start (+) ferme ce menu",
  "quick.foot_race": "Utilise les flèches. Start (+) ferme ce menu",
- "quick.room": "D'abord : Jeu en ligne, Amis, Créer un salon",
  "quick.online": "%d en ligne",
  "quick.none": "personne en ligne",
  "quick.invited": "Invité !",
@@ -318,5 +317,18 @@
  "quick.mute": "Ici avec toi. A : couper",
  "quick.unmute": "Coupé. A : l'entendre",
  "quick.here": "Ici avec toi",
- "quick.join": "Pour rejoindre : Jouer en ligne, Amis"
+ "invite.join": "Rejoindre",
+ "invite.decline": "Refuser",
+ "invite.hop_how": "Maintiens Start (+), Jouer ensemble, puis %s.",
+ "invite.opening": "Ouverture de ton salon... B : arrêter",
+ "invite.joining": "Tu rejoins %s... B : arrêter",
+ "invite.no_room": "%s n'a pas de salon ouvert pour l'instant",
+ "invite.failed": "Ça n'a pas marché. Réessaie.",
+ "invite.coming": "%s te rejoint",
+ "invite.press_open": "Invite d'ici : ton salon s'ouvre tout seul.",
+ "invite.press_join": "Rejoindre",
+ "quick.hop": "Appuie sur A pour rejoindre",
+ "romfs.ask_text": "Choisis le dossier romfs qui contient les fichiers du jeu. Une seule fois suffit.",
+ "romfs.choose": "Choisir un dossier",
+ "romfs.wrong_text": "Les fichiers du jeu ne sont pas dans ce dossier. Choisis le dossier romfs."
 }

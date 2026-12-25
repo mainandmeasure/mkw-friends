@@ -308,7 +308,6 @@
  "quick.nobody": "还没有人在线",
  "quick.foot": "Start (+) 关闭",
  "quick.foot_race": "用方向键选择。Start (+) 关闭",
- "quick.room": "先：在线游玩、好友、创建房间",
  "quick.online": "%d 人在线",
  "quick.none": "没有人在线",
  "quick.invited": "已邀请！",
@@ -319,5 +318,18 @@
  "quick.mute": "在这里。A：静音",
  "quick.unmute": "已静音。A：重新收听",
  "quick.here": "在这里",
- "quick.join": "加入：在线游戏、好友"
+ "invite.join": "加入",
+ "invite.decline": "拒绝",
+ "invite.hop_how": "长按开始键(+)，一起玩，然后选择%s。",
+ "invite.opening": "正在打开你的房间… B：停止",
+ "invite.joining": "正在前往%s那里… B：停止",
+ "invite.no_room": "%s现在没有打开房间",
+ "invite.failed": "没有成功，请再试一次。",
+ "invite.coming": "%s要加入了",
+ "invite.press_open": "可以直接从这里邀请，房间会自动打开。",
+ "invite.press_join": "加入",
+ "quick.hop": "按A加入",
+ "romfs.ask_text": "请选择存放游戏文件的romfs文件夹。只需操作一次。",
+ "romfs.choose": "选择文件夹",
+ "romfs.wrong_text": "该文件夹中没有游戏文件，请选择romfs文件夹。"
 }

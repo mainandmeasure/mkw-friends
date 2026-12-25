@@ -22,6 +22,7 @@ int roomwalk_install(const struct game_addrs *a);              // while the game
 void roomwalk_init(int (*in_room)(void), int (*racing)(void), void (*ready)(void));   // from mkw_plugin_init; ready: called once it can walk
 // Any thread. JOIN: the friend's gamertag. The last asked wins. 0: not possible (no hooks, no name).
 int roomwalk_go(int what, const char *tag);
+void roomwalk_opened(void);                                    // JOIN_NEW: the friend's PC says their room is there now
 void roomwalk_stop(void);
 int roomwalk_state(int *what);                                 // WALK_IDLE..: of the last walk
 // 1 when a room can be opened under the player without taking anything from them: the title or online menu, or free roam alone.

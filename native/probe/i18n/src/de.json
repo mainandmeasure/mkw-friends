@@ -307,7 +307,6 @@
  "quick.nobody": "Noch niemand online",
  "quick.foot": "Start (+) schließt das",
  "quick.foot_race": "Mit den Pfeilen. Start (+) schließt das",
- "quick.room": "Erst: Online spielen, Freunde, Raum erstellen",
  "quick.online": "%d online",
  "quick.none": "niemand online",
  "quick.invited": "Eingeladen!",
@@ -318,5 +317,18 @@
  "quick.mute": "Hier bei dir. A: stumm",
  "quick.unmute": "Stumm. A: wieder hören",
  "quick.here": "Hier bei dir",
- "quick.join": "Mitmachen: Online spielen, Freunde"
+ "invite.join": "Beitreten",
+ "invite.decline": "Ablehnen",
+ "invite.hop_how": "Start (+) halten, Zusammen spielen, dann %s.",
+ "invite.opening": "Dein Raum wird geöffnet... B: Stopp",
+ "invite.joining": "Du kommst zu %s... B: Stopp",
+ "invite.no_room": "%s hat gerade keinen Raum offen",
+ "invite.failed": "Das hat nicht geklappt. Versuche es erneut.",
+ "invite.coming": "%s kommt dazu",
+ "invite.press_open": "Lade direkt von hier ein: Dein Raum öffnet sich von selbst.",
+ "invite.press_join": "Beitreten",
+ "quick.hop": "A drücken zum Mitspielen",
+ "romfs.ask_text": "Wähle den Ordner romfs mit den Spieldateien. Das ist nur einmal nötig.",
+ "romfs.choose": "Ordner wählen",
+ "romfs.wrong_text": "In diesem Ordner sind die Spieldateien nicht. Wähle den Ordner romfs."
 }

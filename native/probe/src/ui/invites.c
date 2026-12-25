@@ -82,7 +82,7 @@ enum { OFFER_MS = 20000, NOTE_MS = 6000, ASK_MS = 60000 };
 static InvitesWalk g_walk;
 static PlatLock g_one = PLAT_LOCK_INIT;                  // what follows
 static AppEvent g_offer, g_hop;                          // id "": none
-static char g_note[200], g_towards[APPBRIDGE_NAME], g_then[17];   // whom the walk goes to; whom to invite once the room is there
+static char g_note[200], g_towards[APPBRIDGE_NAME], g_then[17], g_opens[17];   // whose room is being opened for us; whom the walk goes to; whom to invite once the room is there
 static uint64_t g_offer_until, g_hop_until, g_note_until, g_then_until;
 static int g_going;                                      // a walk of ours: 1 to a friend, 2 a room of the player's own
 
@@ -96,6 +96,7 @@ static void note(const char *format, const char *name) {  // under g_one
 static int walk_to(int where, const char *tag, const char *name) {   // under g_one
     if (!g_walk.go || !g_walk.go(where, tag)) return 0;
     snprintf(g_towards, sizeof g_towards, "%s", name);
+    g_opens[0] = 0;
     g_going = where == INVITES_GO_OPEN ? 2 : 1, g_offer.id[0] = 0;
     return 1;
 }
@@ -119,7 +120,7 @@ int mkwmp_invites_press(const char *id) {
         if (what == INVITES_DO_INVITE) done = appbridge_invite(id);
         else if (what == INVITES_DO_JOIN) {
             done = walk_to(f->room ? INVITES_GO_JOIN : INVITES_GO_NEW, f->tag, f->name);
-            if (done && !f->room) appbridge_hop(id);      // their game opens one meanwhile
+            if (done && !f->room) appbridge_hop(id), snprintf(g_opens, sizeof g_opens, "%s", id);   // their game opens one meanwhile
         } else if (what == INVITES_DO_OPEN && (done = walk_to(INVITES_GO_OPEN, "", f->name))) {
             snprintf(g_then, sizeof g_then, "%s", id);
             g_then_until = plat_ms() + 2 * ASK_MS;
@@ -174,6 +175,12 @@ static void one_press_tick(void) {                        // the bridge's thread
             note(kInv.coming, g_hop.name);
             g_hop.id[0] = 0;
         }
+    }
+    if (g_opens[0]) {
+        static AppbridgeView v;                           // under g_one
+        appbridge_view(&v);
+        for (int i = 0; i < v.n; i++)
+            if (v.friends[i].room && !strcmp(v.friends[i].id, g_opens) && g_walk.opened) g_walk.opened(), g_opens[0] = 0;
     }
     if (g_then[0] && now >= g_then_until) g_then[0] = 0;
     if (g_then[0] && room && !(g_walk.arriving && g_walk.arriving())) memcpy(then, g_then, sizeof then), g_then[0] = 0;

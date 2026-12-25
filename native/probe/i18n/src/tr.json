@@ -308,7 +308,6 @@
  "quick.nobody": "Henüz kimse çevrimiçi değil",
  "quick.foot": "Start (+) kapatır",
  "quick.foot_race": "Okları kullan. Start (+) kapatır",
- "quick.room": "Önce: Çevrimiçi Oyun, Arkadaşlar, Oda Oluştur",
  "quick.online": "%d çevrimiçi",
  "quick.none": "kimse çevrimiçi değil",
  "quick.invited": "Davet edildi!",
@@ -319,5 +318,18 @@
  "quick.mute": "Burada, seninle. A: sustur",
  "quick.unmute": "Susturuldu. A: duy",
  "quick.here": "Burada, seninle",
- "quick.join": "Katılmak için: Çevrimiçi Oyna, Arkadaşlar"
+ "invite.join": "Katıl",
+ "invite.decline": "Reddet",
+ "invite.hop_how": "Start (+) basılı tut, Birlikte Oyna, sonra %s.",
+ "invite.opening": "Odan açılıyor... B: durdur",
+ "invite.joining": "Katılıyorsun: %s... B: durdur",
+ "invite.no_room": "%s şu anda oda açmamış",
+ "invite.failed": "Olmadı. Yeniden dene.",
+ "invite.coming": "%s katılıyor",
+ "invite.press_open": "Buradan davet et: odan kendiliğinden açılır.",
+ "invite.press_join": "Katıl",
+ "quick.hop": "Katılmak için A'ya bas",
+ "romfs.ask_text": "Oyun dosyalarının bulunduğu romfs klasörünü seç. Bunu yalnızca bir kez yapman gerekir.",
+ "romfs.choose": "Klasör seç",
+ "romfs.wrong_text": "Oyun dosyaları o klasörde değil. romfs klasörünü seç."
 }

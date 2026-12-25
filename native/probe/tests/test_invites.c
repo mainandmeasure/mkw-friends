@@ -136,6 +136,99 @@ static void test_befriend(const char *server) {
     printf("invites: friends of the app become friends by themselves, once\n");
 }
 
+// ---- one press: with something that takes the player into a room, an invite asks and a press goes there
+static int32_t g_went = -1, g_walking, g_open_now, g_opened;
+static char g_went_tag[64];
+static int walk_go(int where, const char *tag) {
+    snprintf(g_went_tag, sizeof g_went_tag, "%s", tag);
+    plat_store(&g_walking, INVITES_WALK_ON), plat_store(&g_went, where);
+    return 1;
+}
+static int walk_state(void) { return plat_load(&g_walking); }
+static int walk_open(void) { return plat_load(&g_open_now); }
+static int walk_arriving(void) { return 0; }
+static void walk_opened(void) { plat_store(&g_opened, 1); }
+static void one(int kart, int room) {
+    char text[400];
+    snprintf(text, sizeof text, "KART1\ntime=%lld\nfriend=00000000000000AA|1|%d|%d|Ana|Ana from Smash\n", now(), kart, room);
+    put("kart/friends.txt", text);
+}
+static int asks(void) {
+    static InvitesShow s;
+    return mkwmp_invites_show(&s) && s.offer && strstr(s.title, "Ana from Smash invites you");
+}
+static void test_one_press(void) {
+    static const InvitesWalk kWalk = {walk_go, walk_state, walk_open, walk_arriving, walk_opened};
+    char line[300], text[400];
+    InvitesShow s;
+    mkwmp_invites_walk(&kWalk);
+    plat_store(&g_room, 0);
+    fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+    assert(mkwmp_ui_start(fake_ui_api(), "test"));
+    // an invite asks, and is no toast; Decline goes nowhere, Join goes to that friend
+    int toasts = fake_ui_count(MKW_UI_TOAST);
+    for (int join = 0; join < 2; join++) {
+        snprintf(line, sizeof line, "KART1\ninvite=00000000000000AA|%lld|Ana||1.0.0|Ana from Smash\n", now() + 100 + join);
+        put("kart/told.txt", line);
+        WAIT((one(1, 1), asks()));
+        plat_store(&g_race, 1);
+        assert(!asks());                                    // never over a race
+        plat_store(&g_race, 0);
+        mkwmp_invites_answer(join);
+        assert(!asks() && plat_load(&g_went) == (join ? INVITES_GO_JOIN : -1));
+    }
+    assert(!strcmp(g_went_tag, "Ana") && fake_ui_count(MKW_UI_TOAST) == toasts);
+    assert(mkwmp_invites_show(&s) && !strcmp(s.note, "Joining Ana from Smash... B: stop"));
+    plat_store(&g_walking, INVITES_WALK_NO_ROOM);
+    assert(mkwmp_invites_show(&s) && !strcmp(s.note, "Ana from Smash has no room open right now"));
+    // a press on a friend: into their room; one is asked of them when they have none; or a room of one's own, and the invite
+    plat_store(&g_walking, 0);
+    assert(mkwmp_invites_press("00000000000000AA") && plat_load(&g_went) == INVITES_GO_JOIN && !get("kart/ask.txt", text, sizeof text));
+    plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
+    WAIT((one(1, 0), shows("\"Playing now\"")));
+    assert(mkwmp_invites_press("00000000000000AA") && plat_load(&g_went) == INVITES_GO_NEW);
+    WAIT((one(1, 0), get("kart/ask.txt", text, sizeof text)));
+    assert(strstr(text, "\nto=00000000000000AA\nkind=hop\n") && !plat_load(&g_opened));
+    WAIT((one(1, 1), plat_load(&g_opened)));
+    char path[1000], n[17];
+    snprintf(path, sizeof path, "%skart/ask.txt", g_dir);
+    plat_remove(path);
+    assert(sscanf(strstr(text, "\nn=") + 3, "%16[0-9a-f]", n) == 1);
+    snprintf(line, sizeof line, "KART1\nsaid=%s|sent\n", n);
+    put("kart/told.txt", line);
+    plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
+    WAIT((one(0, 0), shows("\"Invite sent\"")));
+    assert(mkwmp_invites_press("00000000000000AA") && plat_load(&g_went) == INVITES_GO_OPEN);
+    plat_sleep_ms(700);
+    assert(!get("kart/ask.txt", text, sizeof text));        // not before the room is there
+    plat_store(&g_room, 7), plat_store(&g_walking, 0);
+    WAIT((one(0, 0), get("kart/ask.txt", text, sizeof text)));
+    assert(strstr(text, "\nto=00000000000000AA\n") && !strstr(text, "kind="));
+    // a friend hops in: a room opens as soon as it takes nothing from the player, not when there is one already
+    plat_store(&g_went, -1), plat_store(&g_room, 0), mkwmp_invites_show(NULL);
+    snprintf(line, sizeof line, "KART1\nhop=00000000000000AA|%lld|Ana||1.0.0|Ana from Smash\nhop=0000000000000099|%lld|Bo||1.0.0|Bo\n", now() + 60, now() + 61);
+    put("kart/told.txt", line);
+    for (int i = 0; i < 4; i++) one(1, 0), plat_sleep_ms(400);
+    assert(plat_load(&g_went) == -1);
+    plat_store(&g_open_now, 1);
+    WAIT((one(1, 0), plat_load(&g_went) == INVITES_GO_OPEN));
+    assert(mkwmp_invites_show(&s) && !strcmp(s.note, "Ana from Smash is hopping in"));
+    // Join pressed in the app, before the game ran: once
+    plat_store(&g_went, -1), plat_store(&g_walking, 0), mkwmp_invites_show(NULL);
+    snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() + 60);
+    put("kart/go.txt", line);
+    WAIT((one(1, 1), plat_load(&g_went) == INVITES_GO_JOIN && !get("kart/go.txt", text, sizeof text)));
+    snprintf(line, sizeof line, "KART1\njoin=00000000000000AA|%lld|Ana||Ana from Smash\n", now() - 1);
+    plat_store(&g_went, -1);
+    put("kart/go.txt", line);
+    WAIT((one(1, 1), !get("kart/go.txt", text, sizeof text)));
+    assert(plat_load(&g_went) == -1);
+    assert(fake_ui_close() == 1);
+    mkwmp_invites_walk(&(InvitesWalk){0});
+    plat_store(&g_room, 0);
+    printf("invites: Join, Decline and hopping in, one press each\n");
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     char text[4096], n[17], line[1024];
@@ -248,6 +341,7 @@ int main(int argc, char **argv) {
     assert(!get("kart/game.txt", text, sizeof text));       // the game closed: it says so
     printf("invites: a notice each, once, and none that ended\n");
 
+    test_one_press();
     // ---- friends of the app become friends here by themselves
     test_befriend(argv[1]);
 

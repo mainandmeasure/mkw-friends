@@ -309,7 +309,6 @@
  "quick.nobody": "まだだれもオンラインではありません",
  "quick.foot": "スタート(+)でとじる",
  "quick.foot_race": "十字ボタンでえらぶ。スタート(+)でとじる",
- "quick.room": "先に: オンラインプレイ、フレンド、ルームを作る",
  "quick.online": "%d人がオンライン",
  "quick.none": "だれもいません",
  "quick.invited": "招待しました!",
@@ -320,5 +319,18 @@
  "quick.mute": "ここにいます。A：ミュート",
  "quick.unmute": "ミュート中。A：また聞く",
  "quick.here": "ここにいます",
- "quick.join": "参加：オンラインプレイ、フレンド"
+ "invite.join": "参加する",
+ "invite.decline": "ことわる",
+ "invite.hop_how": "スタート(+)長押し、いっしょに遊ぶ、%sさんを選択。",
+ "invite.opening": "ルームを開いています… B: やめる",
+ "invite.joining": "%sさんのところへ移動中… B: やめる",
+ "invite.no_room": "%sさんは今ルームを開いていません",
+ "invite.failed": "うまくいきませんでした。もう一度試してください。",
+ "invite.coming": "%sさんが参加します",
+ "invite.press_open": "ここから招待できます。ルームは自動で開きます。",
+ "invite.press_join": "参加する",
+ "quick.hop": "Aボタンで参加",
+ "romfs.ask_text": "ゲームファイルが入っているromfsフォルダーを選んでください。一度だけで大丈夫です。",
+ "romfs.choose": "フォルダーを選ぶ",
+ "romfs.wrong_text": "そのフォルダーにゲームファイルはありません。romfsフォルダーを選んでください。"
 }

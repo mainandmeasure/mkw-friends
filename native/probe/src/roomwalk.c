@@ -55,7 +55,7 @@ enum { TITLE_ROW = 0x68, ROW_ONLINE = 2, FRIENDS_N = 0x128, FRIENDS_CAP = 0x12c,
 enum { CARD_NAME = 0x18, CARD_NAME_CAP = 0x20, CARD_PLAYERS = 0x98 };
 enum { PRESS_MS = 90, SETTLE_MS = 450, LIMIT_MS = 120000, ROOM_MS = 45000, RETURN_MS = 15000, BETWEEN_MS = 1500, OPENING_MS = 7000,
        ERROR_MS = 4000, TRIES = 4,
-       LOOK_MS = 2500, LOOK_MORE_MS = 6500 };   // the game asks for the friends' rooms every 5 s, a moment after the menu came; before that a join fails
+       LOOK_MS = 2500, LOOK_MORE_MS = 6500, UNTOLD_MS = 25000 };   // the game asks for the friends' rooms every 5 s, a moment after the menu came; before that a join fails
 
 static int (*g_in_room)(void), (*g_racing)(void);
 static void (*g_ready)(void);
@@ -66,7 +66,7 @@ static int32_t g_on;
 static PlatLock g_lock = PLAT_LOCK_INIT;                    // what follows
 static int g_what, g_state, g_returned, g_chosen, g_warned, g_tries, g_new;
 static char g_tag[64];
-static uint64_t g_start, g_returned_at, g_chosen_at, g_lobby_at, g_menu_at, g_appeared, g_press, g_press_until, g_press_next;
+static uint64_t g_start, g_returned_at, g_chosen_at, g_lobby_at, g_menu_at, g_appeared, g_told_at, g_press, g_press_until, g_press_next;
 
 static int ok(uint64_t p, size_t n) { return p > 0xffff && p < GUEST_ADDRESS_LIMIT && plat_mem_readable((const void *)(uintptr_t)p) >= n; }
 static uint64_t rd64(uint64_t p) {
@@ -165,6 +165,7 @@ static void step(uint64_t command, uint64_t now) {
                 return;
             }
             if (now - g_since[N_LOBBY] < (g_new || g_tries ? LOOK_MORE_MS : LOOK_MS)) return;
+            if (g_new && !g_tries && (g_told_at ? now - g_told_at < LOOK_MORE_MS : now - g_lobby_at < UNTOLD_MS)) return;
             if (g_warned && now - g_appeared < OPENING_MS) return;   // just made: its owner is still on the way into it
             choose(node, DO_JOIN, i);
             mkwmp_log("room walk: join, place %d, %d in the room", i, players);
@@ -258,10 +259,16 @@ int roomwalk_go(int what, const char *tag) {
     g_what = g_new ? WALK_JOIN : what, g_state = WALK_WAITING;
     snprintf(g_tag, sizeof g_tag, "%s", tag ? tag : "");
     g_returned = g_chosen = g_warned = g_tries = 0;
-    g_start = plat_ms(), g_lobby_at = g_menu_at = g_press = g_press_until = g_press_next = 0;
+    g_start = plat_ms(), g_told_at = g_lobby_at = g_menu_at = g_press = g_press_until = g_press_next = 0;
     plat_unlock(&g_lock);
     mkwmp_log("room walk: %s", what == WALK_HOST ? "open a room" : "into a friend's room");
     return 1;
+}
+
+void roomwalk_opened(void) {
+    plat_lock(&g_lock);
+    if (!g_told_at) g_told_at = plat_ms();
+    plat_unlock(&g_lock);
 }
 
 void roomwalk_stop(void) {
@@ -283,10 +290,10 @@ int roomwalk_arriving(void) { return plat_load(&g_on) == 1 && runs(N_PARTS); }
 int roomwalk_free(void) {
     if (plat_load(&g_on) != 1) return 0;
     if (runs(N_TITLE) || runs(N_TITLE_WAIT) || runs(N_LOBBY)) return 1;
-    // free roam from the title menu, and nothing since: not a race, not an online lobby (its waiting room is free roam too)
-    uint64_t free = g_since[N_FREE_RUN], title = g_since[N_TITLE];
-    return free && title && free > title && title > g_since[N_LOBBY] && title > g_since[N_RACE] && free > g_since[N_RACE] &&
-           !runs(N_PARTS) && !(g_in_room && g_in_room());
+    // free roam alone goes on straight from the title menu; every cup, race and battle has its choice of driver in between, and
+    // a room was in the online menu (its waiting room is free roam too)
+    uint64_t title = g_since[N_TITLE] > g_since[N_TITLE_WAIT] ? g_since[N_TITLE] : g_since[N_TITLE_WAIT];
+    return title && title > g_since[N_PARTS] && title > g_since[N_LOBBY] && title > g_since[N_RACE] && !(g_in_room && g_in_room());
 }
 
 #ifdef MKWMP_DEV_PAD

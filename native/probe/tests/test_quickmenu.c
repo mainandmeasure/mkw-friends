@@ -3,6 +3,8 @@
 // The quick menu's rules (src/quickmenu.c, its pure part): Start held, what the game reads meanwhile, and the five rows.
 #define QUICKMENU_TEST
 #include "../src/ui/quickmenu.c"
+#define ROOMWALK_TEST
+#include "../src/roomwalk.c"
 
 #include <stdio.h>
 
@@ -95,6 +97,29 @@ int main(void) {
     n.friends = 0, d = qm_press(&r, &n, QM_KEY_YES), CHECK(d.row == -1 && r.person == 0);
     CHECK(!qm_press(&r, &n, QM_KEY_BACK).close && !r.people);
     CHECK(qm_press(&r, &n, QM_KEY_BACK).close && qm_press(&r, &n, QM_KEY_CLOSE).close);
+    // "Ana invites you": up is yes and down is no, once, and neither is the game's until it is up again
+    {
+        QmAsk a = {0};
+        QmPad p;
+        uint64_t n = 5000;
+#define ASK(b, ms, on) (n += (ms), p = (QmPad){.buttons = (b)}, qm_ask(&a, &p, n, on))
+        const uint64_t up = BIT(MKW_PAD_UP), down = BIT(MKW_PAD_DOWN);
+        CHECK(!ASK(up, 8, 0) && p.buttons == up);                 // nothing is asked: the game's
+        CHECK(!ASK(up, 8, 1) && p.buttons == up);                 // held as it came: no answer
+        CHECK(!ASK(up, 2000, 1) && p.buttons == up);
+        CHECK(!ASK(0, 8, 1) && ASK(up | A, 8, 1) == 1 && p.buttons == A);
+        CHECK(!ASK(up, 8, 0) && !p.buttons);                      // still down after the answer
+        CHECK(!ASK(0, 8, 0) && !ASK(up, 8, 0) && p.buttons == up);
+        CHECK(!ASK(0, 8, 0) && !ASK(0, 8, 1) && !ASK(down, 100, 1) && !p.buttons);   // too soon to be meant
+        CHECK(!ASK(0, 8, 1) && ASK(down, 700, 1) == -1);
+        CHECK(!ASK(down, 8, 1));
+    }
+    {
+        const uint16_t name[8] = {'T', 'e', 's', 't', 'O', 'n', 'e', 0};
+        CHECK(roomwalk_name_is(name, 8, "testone") && !roomwalk_name_is(name, 8, "teston") && !roomwalk_name_is(name, 8, "testones"));
+        CHECK(roomwalk_name_is(name, 7, "TestOne") && !roomwalk_name_is(name, 6, "TestOne") && !roomwalk_name_is(name, 8, ""));
+        CHECK(roomwalk_toward(0, 2) == 1 && roomwalk_toward(3, 2) == -1 && !roomwalk_toward(2, 2));
+    }
     printf(fails ? "%d FAILED\n" : "test_quickmenu: all passed\n", fails);
     return fails != 0;
 }

@@ -307,7 +307,6 @@
  "quick.nobody": "Nikogo jeszcze nie ma online",
  "quick.foot": "Start (+) zamyka",
  "quick.foot_race": "Użyj strzałek. Start (+) zamyka",
- "quick.room": "Najpierw: Gra online, Znajomi, Utwórz pokój",
  "quick.online": "%d online",
  "quick.none": "nikogo online",
  "quick.invited": "Zaproszono!",
@@ -318,5 +317,18 @@
  "quick.mute": "Tu z tobą. A: wycisz",
  "quick.unmute": "Wyciszono. A: słuchaj",
  "quick.here": "Tu z tobą",
- "quick.join": "Dołącz: Gra online, Znajomi"
+ "invite.join": "Dołącz",
+ "invite.decline": "Odrzuć",
+ "invite.hop_how": "Przytrzymaj Start (+), Grajcie razem, potem %s.",
+ "invite.opening": "Otwieranie twojego pokoju... B: stop",
+ "invite.joining": "Dołączasz do: %s... B: stop",
+ "invite.no_room": "%s nie ma teraz otwartego pokoju",
+ "invite.failed": "Nie udało się. Spróbuj ponownie.",
+ "invite.coming": "%s dołącza",
+ "invite.press_open": "Zaproś stąd: twój pokój otworzy się sam.",
+ "invite.press_join": "Dołącz",
+ "quick.hop": "Naciśnij A, by dołączyć",
+ "romfs.ask_text": "Wybierz folder romfs z plikami gry. Wystarczy zrobić to raz.",
+ "romfs.choose": "Wybierz folder",
+ "romfs.wrong_text": "W tym folderze nie ma plików gry. Wybierz folder romfs."
 }

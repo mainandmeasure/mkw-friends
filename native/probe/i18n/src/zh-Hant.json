@@ -308,7 +308,6 @@
  "quick.nobody": "還沒有人在線上",
  "quick.foot": "Start (+) 關閉",
  "quick.foot_race": "用方向鍵選擇。Start (+) 關閉",
- "quick.room": "先：線上遊玩、好友、建立房間",
  "quick.online": "%d 人在線上",
  "quick.none": "沒有人在線上",
  "quick.invited": "已邀請！",
@@ -319,5 +318,18 @@
  "quick.mute": "在這裡。A：靜音",
  "quick.unmute": "已靜音。A：重新收聽",
  "quick.here": "在這裡",
- "quick.join": "加入：線上遊戲、好友"
+ "invite.join": "加入",
+ "invite.decline": "拒絕",
+ "invite.hop_how": "長按開始鍵(+)，一起玩，然後選擇%s。",
+ "invite.opening": "正在開啟你的房間… B：停止",
+ "invite.joining": "正在前往%s那裡… B：停止",
+ "invite.no_room": "%s現在沒有開啟房間",
+ "invite.failed": "沒有成功，請再試一次。",
+ "invite.coming": "%s要加入了",
+ "invite.press_open": "可以直接從這裡邀請，房間會自動開啟。",
+ "invite.press_join": "加入",
+ "quick.hop": "按A加入",
+ "romfs.ask_text": "請選擇存放遊戲檔案的romfs資料夾。只需操作一次。",
+ "romfs.choose": "選擇資料夾",
+ "romfs.wrong_text": "該資料夾中沒有遊戲檔案，請選擇romfs資料夾。"
 }

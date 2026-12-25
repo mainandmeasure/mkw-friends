@@ -21,6 +21,7 @@ typedef struct InvitesWalk {
     int (*state)(void);                                // INVITES_WALK_*
     int (*open_now)(void);                             // 1: a room can be opened here without taking anything from the player
     int (*arriving)(void);                             // in a room, but still choosing the kart
+    void (*opened)(void);                              // after INVITES_GO_NEW: that friend's room is there now
 } InvitesWalk;
 enum { INVITES_WALK_NONE, INVITES_WALK_ON, INVITES_WALK_NO_ROOM, INVITES_WALK_FAILED };
 void mkwmp_invites_walk(const InvitesWalk *walk);
